@@ -6,11 +6,11 @@ const DIGEST_MODEL = process.env.DIGEST_MODEL || "gemini-3.8-flash";
 const DATA_DIR = path.resolve("data");
 const DIGEST_PATH = path.join(DATA_DIR, "digest.json");
 
-// 既定の下層ページ追跡上限（予算・決算のみソース別設定で depth<=5 まで拡張）
-const MAX_DEPTH = 2;
-const MAX_PAGES_PER_SOURCE = 4;
-const MAX_EXCERPT_CHARS = 120000;
-const PER_PAGE_EXCERPT_CHARS = 20000;
+// 既定の下層ページ追跡上限（予算・決算のみソース別設定で depth<=3 まで拡張）
+const MAX_DEPTH = 3;
+const MAX_PAGES_PER_SOURCE = 6;
+const MAX_EXCERPT_CHARS = 60000;
+const PER_PAGE_EXCERPT_CHARS = 10000;
 
 const SOURCES = [
   {
@@ -20,8 +20,8 @@ const SOURCES = [
     url: "https://www.mof.go.jp/policy/budget/index.html",
     allowedPrefixes: ["/policy/budget/"],
     keywords: ["予算", "決算", "概算要求", "補正", "財投", "財政"],
-    maxDepth: 5,
-    maxPages: 12,
+    maxDepth: 3,
+    maxPages: 6,
   },
   {
     id: "mof-jgbs",
@@ -30,6 +30,8 @@ const SOURCES = [
     url: "https://www.mof.go.jp/jgbs/index.html",
     allowedPrefixes: ["/jgbs/"],
     keywords: ["国債", "発行", "入札", "利回り", "償還", "債務"],
+    maxDepth: 3,
+    maxPages: 6,
   },
   {
     id: "meti-statistics-index",
@@ -38,6 +40,8 @@ const SOURCES = [
     url: "https://www.meti.go.jp/statistics/index.html",
     allowedPrefixes: ["/statistics/"],
     keywords: ["鉱工業", "生産", "稼働率", "在庫", "投資", "指数", "確報", "速報"],
+    maxDepth: 3,
+    maxPages: 6,
   },
 ];
 
@@ -49,7 +53,7 @@ const HEADERS = {
 };
 
 const DIGEST_SYSTEM_PROMPT = `
-あなたは公的機関（財務省・経済産業省）の公開Webページ抜粋（予算・決算は最大5段、他は1〜2段）から、後段の政策評価AIに渡す「整理済みダイジェストJSON」を作る軽量ETLエージェントです。
+あなたは公的機関（財務省・経済産業省）の公開Webページ抜粋（最大3段）から、後段の政策評価AIに渡す「整理済みダイジェストJSON」を作る軽量ETLエージェントです。
 【厳守ルール】
 1. 入力の抜粋・見出し・リンクに書かれていない数値や事実を捏造しないこと。
 2. 4学派の評価・政治的意見・善悪判断は一切書かないこと（事実整理のみ）。
