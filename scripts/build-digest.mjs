@@ -6,7 +6,7 @@ const DIGEST_MODEL = process.env.DIGEST_MODEL || "gemini-3.8-flash";
 const DATA_DIR = path.resolve("data");
 const DIGEST_PATH = path.join(DATA_DIR, "digest.json");
 
-// 合計6万字まで許容し、1ページあたりも1.5万字に拡張
+// 下層ページ追跡の上限（1〜2段・1ソースあたり最大4ページ・合計抜粋60000字）
 const MAX_DEPTH = 2;
 const MAX_PAGES_PER_SOURCE = 4;
 const MAX_EXCERPT_CHARS = 60000;
@@ -16,30 +16,34 @@ const SOURCES = [
   {
     id: "mof-budget-index",
     agency: "MOF",
-    title: "予算・決算（公開インデックス＋下層追跡）",
+    title: "財務省 予算・決算（下層追跡）",
     url: "https://www.mof.go.jp/policy/budget/index.html",
-    keywords: ["予算", "決算", "概算要求", "補正", "税制", "国債", "財政"],
+    allowedPrefixes: ["/policy/budget/"],
+    keywords: ["予算", "決算", "概算要求", "補正", "財投", "財政"],
   },
   {
-    id: "mof-top",
+    id: "mof-tax-policy",
     agency: "MOF",
-    title: "財務省トップ（新着・下層追跡）",
-    url: "https://www.mof.go.jp/",
-    keywords: ["税制", "予算", "国債", "財政", "財投", "関税", "統計"],
+    title: "財務省 税制（下層追跡）",
+    url: "https://www.mof.go.jp/policy/tax_policy/index.html",
+    allowedPrefixes: ["/policy/tax_policy/"],
+    keywords: ["税制", "改正", "大綱", "関税", "租税", "控除", "課税"],
+  },
+  {
+    id: "mof-jgbs",
+    agency: "MOF",
+    title: "財務省 国債・債務管理（下層追跡）",
+    url: "https://www.mof.go.jp/jgbs/index.html",
+    allowedPrefixes: ["/jgbs/"],
+    keywords: ["国債", "発行", "入札", "利回り", "償還", "債務"],
   },
   {
     id: "meti-statistics-index",
     agency: "METI",
-    title: "経済産業省 統計インデックス（下層追跡）",
+    title: "経産省 統計（下層追跡）",
     url: "https://www.meti.go.jp/statistics/index.html",
-    keywords: ["鉱工業", "生産", "稼働率", "在庫", "投資", "指数", "確報"],
-  },
-  {
-    id: "meti-top",
-    agency: "METI",
-    title: "経産省トップ（産業・エネルギー下層追跡）",
-    url: "https://www.meti.go.jp/",
-    keywords: ["産業", "投資", "エネルギー", "半導体", "中小企業", "貿易"],
+    allowedPrefixes: ["/statistics/"],
+    keywords: ["鉱工業", "生産", "稼働率", "在庫", "投資", "指数", "確報", "速報"],
   },
 ];
 
@@ -51,7 +55,7 @@ const HEADERS = {
 };
 
 const DIGEST_SYSTEM_PROMPT = `
-あなたは公的機関（財務省・経済産業省）の公開Webページ抜粋（入口＋下層1〜2段）から、後段の政策評価AIに渡す「整理済みダイジェストJSON」を作る軽量ETLエージェントです。
+あなたは公的機関（財務省・経済産業省）の公開Webページ抜粋（予算・税制・国債・統計の入口＋下層1〜2段）から、後段の政策評価AIに渡す「整理済みダイジェストJSON」を作る軽量ETLエージェントです。
 【厳守ルール】
 1. 入力の抜粋・見出し・リンクに書かれていない数値や事実を捏造しないこと。
 2. 4学派の評価・政治的意見・善悪判断は一切書かないこと（事実整理のみ）。
@@ -96,7 +100,7 @@ function extractMatchedLinks(html, baseUrl, keywords) {
     const label = stripHtml(m[2]);
     if (
       !label ||
-      label.length < 4 ||
+      label.length < 3 ||
       href.startsWith("#") ||
       href.startsWith("javascript:") ||
       href.startsWith("mailto:")
@@ -119,7 +123,7 @@ function extractMatchedLinks(html, baseUrl, keywords) {
   return out;
 }
 
-function isCrawlableHtmlUrl(candidateUrl, rootUrl) {
+function isCrawlableHtmlUrl(candidateUrl, rootUrl, allowedPrefixes) {
   try {
     const target = new URL(candidateUrl);
     const root = new URL(rootUrl);
@@ -129,7 +133,8 @@ function isCrawlableHtmlUrl(candidateUrl, rootUrl) {
     if (/\.(pdf|xlsx?|xls|csv|zip|gz|png|jpe?g|gif|svg|docx?|pptx?|mp4|mp3)$/.test(lowerPath)) {
       return false;
     }
-    return true;
+    const prefixes = Array.isArray(allowedPrefixes) ? allowedPrefixes : [];
+    return prefixes.some((prefix) => target.pathname.startsWith(prefix));
   } catch {
     return false;
   }
@@ -193,10 +198,13 @@ async function fetchSource(src) {
       const chunk = `[depth=${current.depth} url=${current.url}]\n${text.slice(0, PER_PAGE_EXCERPT_CHARS)}`;
       excerptChunks.push(chunk);
 
-      // 1〜2段まで同一ドメインのHTML下層ページを追跡
+      // 1〜2段まで許可ディレクトリ配下のHTML下層ページを追跡
       if (current.depth < MAX_DEPTH) {
         const nextCandidates = links
-          .filter((l) => isCrawlableHtmlUrl(l.url, src.url) && !visited.has(l.url))
+          .filter(
+            (l) =>
+              isCrawlableHtmlUrl(l.url, src.url, src.allowedPrefixes) && !visited.has(l.url)
+          )
           .slice(0, 2);
         for (const next of nextCandidates) {
           if (queue.length + crawledPages.length >= MAX_PAGES_PER_SOURCE * 2) break;
@@ -281,6 +289,7 @@ ${DIGEST_SYSTEM_PROMPT}
 - 所管省庁: ${src.agency}
 - タイトル: ${src.title}
 - 出典URL: ${src.url}
+- 許可ディレクトリ: ${(src.allowedPrefixes || []).join(", ")}
 - 追跡したページ:
 ${crawledLines || "なし"}
 - 主な見出し: ${fetched.headings.join(" / ") || "なし"}
@@ -341,7 +350,7 @@ async function main() {
   const today = new Date().toISOString().slice(0, 10);
   const period = today.slice(0, 7);
 
-  // 手動エントリは上書きせずに保持
+  // 手動エントリ・基準シード（*-digest-001）は保持
   const preserved = existing.filter((item) => isManualEntry(item));
   const legacySeed = existing.filter(
     (item) =>
@@ -362,7 +371,9 @@ async function main() {
   for (const src of SOURCES) {
     const billId = `2026-${src.id}`;
     const prev = prevAutoMap.get(billId);
-    console.log(`[digest] Fetching ${src.id} (depth<=${MAX_DEPTH}, maxPages=${MAX_PAGES_PER_SOURCE}): ${src.url}`);
+    console.log(
+      `[digest] Fetching ${src.id} (prefixes=${(src.allowedPrefixes || []).join(",")}, depth<=${MAX_DEPTH}, maxChars=${MAX_EXCERPT_CHARS}): ${src.url}`
+    );
     const fetched = await fetchSource(src);
     const llmDigest = await summarizeWithLightModel(src, fetched);
 
