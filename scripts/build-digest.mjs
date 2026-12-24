@@ -10,7 +10,7 @@ const DIGEST_PATH = path.join(DATA_DIR, "digest.json");
 const MAX_DEPTH = 2;
 const MAX_PAGES_PER_SOURCE = 4;
 const MAX_EXCERPT_CHARS = 60000;
-const PER_PAGE_EXCERPT_CHARS = 15000;
+const PER_PAGE_EXCERPT_CHARS = 20000;
 
 const SOURCES = [
   {
