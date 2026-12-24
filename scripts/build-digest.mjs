@@ -319,7 +319,6 @@ async function crawlSource(source) {
     totalChars += chunk.length;
     pdfLoaded += 1;
     console.log(`PDF取得OK: ${pdf.url} (${res.pages}p / ${res.text.length}文字)`);
-  }
 
   return {
     excerpt: excerpts.join("\n\n").slice(0, MAX_EXCERPT_CHARS),
