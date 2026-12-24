@@ -1,373 +1,57 @@
 [
   {
     "bill_id": "2026-mof-budget-index",
-    "bill_title": "財務省 予算・決算（下層追跡）",
+    "bill_title": "財務省 令和8年度予算のポイント（PDF直指定）",
     "source_agency": "MOF",
-    "source_url": "https://www.mof.go.jp/policy/budget/index.html",
+    "source_url": "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/01.pdf",
     "reference_period": "2026-12",
     "submitted_at": "2026-12-24",
-    "status": "要約済",
+    "status": "審議中",
     "manual": false,
-    "summary_note": "財務省の予算・決算ポータルおよび下層ページ群であり、令和7年度決算の国会提出・説明資料、令和8年度予算（当初・暫定・補正予算・予備費使用）の成立・執行経緯、令和9年度概算要求の基準や「強く豊かな日本」投資枠に関する公表資料の目録が掲載されている。",
-    "key_figures": [
-      "令和7年度決算国会提出日：令和8年11月20日",
-      "令和8年度暫定予算成立日：令和8年3月30日",
-      "令和8年度予算（当初）成立日：令和8年4月7日",
-      "令和8年度補正予算成立日：令和8年6月5日",
-      "令和9年度予算概算要求基準閣議了解日：令和8年7月30日"
-    ],
+    "summary_note": "財務省の令和8年度予算のポイント（PDF直指定）に関する資料であるが、提供された抜粋テキストが存在しないため、具体的な公開内容は確認できない。",
+    "key_figures": [],
     "known_gaps": [
-      "[別PDF/表あり] 令和7年度決算の一般会計・特別会計の歳入歳出確定金額および不用額・繰越額の内訳",
-      "[別PDF/表あり] 令和8年度予算フレームおよび一般会計歳入歳出概算の金額内訳",
-      "[別PDF/表あり] 令和9年度一般会計概算要求・要望額および『「強く豊かな日本」投資枠』の金額内訳",
-      "[未公表/未定] 令和9年度予算政府案・国会提出・審議および成立状況（抜粋時点では概算要求段階まで）"
-    ],
-    "digest_meta": {
-      "fetched_at": "2026-12-24T14:43:48.553Z",
-      "ok": true,
-      "summarized_by": "gemini-3.8-flash",
-      "headings": [
-        "予算・決算（国のお金の使い道）",
-        "注目情報",
-        "毎年度の予算・決算",
-        "わが国の財政状況",
-        "財政状況の報告",
-        "予算トピックス",
-        "関連資料・データ",
-        "よくあるご質問",
-        "審議会・研究会",
-        "出版物等",
-        "令和７年度決算の説明",
-        "一括ダウンロード（全体版）(PDF:11233KB)"
-      ],
-      "links": [
-        {
-          "title": "予算・決算",
-          "url": "https://www.mof.go.jp/policy/budget/index.html"
-        },
-        {
-          "title": "財政投融資",
-          "url": "https://www.mof.go.jp/policy/filp/index.html"
-        },
-        {
-          "title": "財務省の予算・決算",
-          "url": "https://www.mof.go.jp/about_mof/mof_budget/index.htm"
-        },
-        {
-          "title": "財政を知る、考える",
-          "url": "https://www.mof.go.jp/public_relations/zaisei_kyouiku/index.html"
-        },
-        {
-          "title": "予算・決算",
-          "url": "https://www.mof.go.jp/statistics/"
-        },
-        {
-          "title": "令和７年度決算の説明",
-          "url": "https://www.mof.go.jp/policy/budget/budger_workflow/account/fy2025/ke_setsumei07.html"
-        },
-        {
-          "title": "令和７年度決算の国会提出",
-          "url": "https://www.mof.go.jp/policy/budget/budger_workflow/account/fy2025/ke0811.html"
-        },
-        {
-          "title": "令和９年度一般会計概算要求・要望額・『「強く豊かな日本」投資枠』等(PDF:525KB)",
-          "url": "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2027/sy20260904.pdf"
-        },
-        {
-          "title": "『「強く豊かな日本」投資枠』の予算編成についての考え方(PDF:81KB)",
-          "url": "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2027/tousiwaku1.pdf"
-        },
-        {
-          "title": "財務省所管令和９年度概算要求をとりまとめました",
-          "url": "https://www.mof.go.jp/about_mof/mof_budget/budget/fy2027/20260828.html"
-        },
-        {
-          "title": "毎年度の予算・決算",
-          "url": "https://www.mof.go.jp/policy/budget/budger_workflow/index.html"
-        },
-        {
-          "title": "わが国の財政状況",
-          "url": "https://www.mof.go.jp/policy/budget/fiscal_condition/index.html"
-        }
-      ],
-      "crawled_pages": [
-        {
-          "url": "https://www.mof.go.jp/policy/budget/index.html",
-          "depth": 0,
-          "title": "財務省 予算・決算（下層追跡）"
-        },
-        {
-          "url": "https://www.mof.go.jp/policy/budget/budger_workflow/account/fy2025/ke_setsumei07.html",
-          "depth": 1,
-          "title": "令和７年度決算の説明"
-        },
-        {
-          "url": "https://www.mof.go.jp/policy/budget/budger_workflow/account/fy2025/ke0811.html",
-          "depth": 1,
-          "title": "令和７年度決算の国会提出"
-        },
-        {
-          "url": "https://www.mof.go.jp/policy/budget/budger_workflow/index.html",
-          "depth": 2,
-          "title": "毎年度の予算・決算"
-        },
-        {
-          "url": "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2027/index.html",
-          "depth": 3,
-          "title": "令和９年度予算"
-        },
-        {
-          "url": "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/index.html",
-          "depth": 3,
-          "title": "令和８年度予算"
-        },
-        {
-          "url": "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2027/2026gaisanngaiyo_link.html",
-          "depth": 4,
-          "title": "概算要求の概要等"
-        },
-        {
-          "url": "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/2026gaisanngaiyo_link.html",
-          "depth": 4,
-          "title": "概算要求の概要等"
-        },
-        {
-          "url": "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/index.html",
-          "depth": 4,
-          "title": "令和８年度予算政府案"
-        }
-      ],
-      "excerpt_length": 17844
-    }
+      "リンク先PDF本文にあると思われる令和8年度予算の総額、歳入・歳出の内訳、主要施策の規模",
+      "抜粋テキストが提供されていないため、詳細な施策内容や未公表・未定項目の有無が読み取れない"
+    ]
   },
   {
     "bill_id": "2026-mof-jgbs",
-    "bill_title": "財務省 国債・債務管理（下層追跡）",
+    "bill_title": "財務省 我が国の財務状況（PDF直指定）",
     "source_agency": "MOF",
-    "source_url": "https://www.mof.go.jp/jgbs/index.html",
+    "source_url": "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/04.pdf",
     "reference_period": "2026-12",
     "submitted_at": "2026-12-24",
-    "status": "要約済",
+    "status": "審議中",
     "manual": false,
-    "summary_note": "財務省の国債・債務管理トップページおよび下層ページ群。国債管理政策の基本目標の提示に加え、令和7年12月26日策定の令和8年度国債発行計画等、ならびに令和8年6月3日閣議決定の補正予算に基づく同計画の変更公表および関連PDFへのリンクが案内されている。",
-    "key_figures": [
-      "令和7年12月26日（令和8年度国債発行計画等の策定日）",
-      "令和8年6月3日（令和8年度補正予算閣議決定に伴う国債発行計画変更日）",
-      "令和8年度（国債発行計画の対象年度）"
-    ],
+    "summary_note": "提供された入力内に抜粋テキストが含まれていないため、指定された財務省PDF（fy2026/seifuan2026/04.pdf）の具体的な記載内容や公開状況は確認できません。",
+    "key_figures": [],
     "known_gaps": [
-      "[別PDF/表あり] 令和8年度国債発行予定額（当初・補正後）の具体的金額",
-      "[別PDF/表あり] 令和8年度カレンダーベース市中発行額および発行計画概要の詳細",
-      "[別PDF/表あり] 令和8年度政府保証債発行予定額",
-      "[未公表/未定] 補正予算に伴う発行計画変更の具体的な規模・差額情報（HTML本文に記載なし）"
-    ],
-    "digest_meta": {
-      "fetched_at": "2026-12-24T14:44:03.751Z",
-      "ok": true,
-      "summarized_by": "gemini-3.8-flash",
-      "headings": [
-        "国債（国の発行する債券）",
-        "注目情報",
-        "国債の概要",
-        "個人投資家のみなさまへ",
-        "国債管理政策",
-        "入札情報",
-        "国債トピックス",
-        "関連資料・データ",
-        "国債ＩＲ",
-        "審議会・研究会等",
-        "令和８年度国債発行計画を変更しました",
-        "問い合わせ先"
-      ],
-      "links": [
-        {
-          "title": "令和８年度国債発行計画を変更しました",
-          "url": "https://www.mof.go.jp/jgbs/issuance_plan/fy2026/20260603.html"
-        },
-        {
-          "title": "令和８年度国債発行計画等を策定しました",
-          "url": "https://www.mof.go.jp/jgbs/issuance_plan/fy2026/20251226.html"
-        },
-        {
-          "title": "令和７年度国債発行計画等を変更しました",
-          "url": "https://www.mof.go.jp/jgbs/issuance_plan/fy2025/20251128.html"
-        },
-        {
-          "title": "国債の概要",
-          "url": "https://www.mof.go.jp/jgbs/summary/index.html"
-        },
-        {
-          "title": "国債とは",
-          "url": "https://www.mof.go.jp/jgbs/summary/kokusai.html"
-        },
-        {
-          "title": "国債管理政策とは",
-          "url": "https://www.mof.go.jp/jgbs/summary/policy.html"
-        },
-        {
-          "title": "ご存知ですか？国債",
-          "url": "https://www.mof.go.jp/jgbs/individual/how_to/index.htm"
-        },
-        {
-          "title": "個人向け国債",
-          "url": "https://www.mof.go.jp/jgbs/individual/kojinmuke/index.html"
-        },
-        {
-          "title": "新窓販国債",
-          "url": "https://www.mof.go.jp/jgbs/individual/kojinmuke/shinmadohan/index.html"
-        },
-        {
-          "title": "国債の利子等課税制度（個人）",
-          "url": "https://www.mof.go.jp/jgbs/topics/taxation28/9kozinkazeihyo.html"
-        },
-        {
-          "title": "国債管理政策",
-          "url": "https://www.mof.go.jp/jgbs/issuance_plan/index.html"
-        },
-        {
-          "title": "令和８年度国債発行計画",
-          "url": "https://www.mof.go.jp/jgbs/issuance_plan/fy2026/index.html"
-        }
-      ],
-      "crawled_pages": [
-        {
-          "url": "https://www.mof.go.jp/jgbs/index.html",
-          "depth": 0,
-          "title": "財務省 国債・債務管理（下層追跡）"
-        },
-        {
-          "url": "https://www.mof.go.jp/jgbs/issuance_plan/fy2026/20260603.html",
-          "depth": 1,
-          "title": "令和８年度国債発行計画を変更しました"
-        },
-        {
-          "url": "https://www.mof.go.jp/jgbs/issuance_plan/fy2026/20251226.html",
-          "depth": 1,
-          "title": "令和８年度国債発行計画等を策定しました"
-        },
-        {
-          "url": "https://www.mof.go.jp/jgbs/issuance_plan/index.html",
-          "depth": 2,
-          "title": "国債管理政策"
-        }
-      ],
-      "excerpt_length": 5257
-    }
+      "入力テキストに本文抜粋が存在しないため、本文から読み取れない未確認の項目",
+      "リンク先PDF（04.pdf）内に記載されていると思われる我が国の財務状況の詳細データおよび内訳表"
+    ]
   },
   {
     "bill_id": "2026-meti-statistics-index",
-    "bill_title": "経産省 統計（下層追跡）",
+    "bill_title": "経産省 統計（下層追跡＋PDF）",
     "source_agency": "METI",
     "source_url": "https://www.meti.go.jp/statistics/index.html",
     "reference_period": "2026-12",
     "submitted_at": "2026-12-24",
-    "status": "要約済",
+    "status": "審議中",
     "manual": false,
-    "summary_note": "経済産業省の統計ポータル、第3次産業活動指数（2026年10月分）および商業動態統計確報の公表情報。2026年10月の第3次産業活動指数は106.8（前月比1.1％上昇）となり基調判断は「足踏みがみられる」に据え置かれた。あわせて業種別寄与度や、商業動態統計における各種リンク係数表、各統計調査の更新状況が整理されている。",
+    "summary_note": "経済産業省統計ポータルにおける2026年10月分の第3次産業活動指数、鉱工業指数（生産能力・稼働率含む）、石油統計速報、商業動態統計、生産動態統計の公表結果および、2020年7月分をもって作成終了した全産業活動指数の代替推計手法が公開されている。",
     "key_figures": [
-      "2026年10月 第3次産業活動指数（季節調整済）：106.8（前月比 1.1%上昇、基準：2019-2020年平均＝100）",
-      "2026年10月 第3次産業活動指数（原指数）：106.4（前年同月比 0.5%上昇）",
-      "2026年10月 広義対個人サービス（季節調整済）：107.2（前月比 0.8%上昇）",
-      "2026年10月 広義対事業所サービス（季節調整済）：106.3（前月比 0.9%上昇）",
-      "2026年10月 第3次産業活動指数 業種別前月比寄与度最大：金融業、保険業 2.8%（寄与度 0.29）"
+      "2026年10月 第3次産業活動指数（季節調整済）: 106.8（前月比1.1％上昇、2019-2020年平均＝100）",
+      "2026年10月 製造工業生産能力指数: 94.4（前月比0.0％横ばい、2020年＝100）",
+      "2026年10月 製造工業稼働率指数（季節調整済）: 104.6（前月比-0.2％低下、2020年＝100）",
+      "2026年10月 鉱工業生産指数確報値（季節調整済）: 102.4（前月比-1.4％、2020年＝100）",
+      "令和8年10月 原油輸入量: 1,224万kl（前年同月比104.4％、中東依存度79.1％）"
     ],
     "known_gaps": [
-      "[別PDF/表あり] 第3次産業活動指数の時系列表・業種別詳細指数データおよび図表集（Excel/冊子）",
-      "[別PDF/表あり] 商業動態統計月報の数値表（第1部～第3部、第4部～）および利用上の注意PDF",
-      "[別PDF/表あり] 業態別（商業販売、大規模卸売店、百貨店・スーパー等）のリンク係数表（Excel）",
-      "[未公表/未定] 商業動態統計確報における商業販売動向の概況（速報のみの公表とされ確報ページには未掲載）"
-    ],
-    "digest_meta": {
-      "fetched_at": "2026-12-24T14:44:14.421Z",
-      "ok": true,
-      "summarized_by": "gemini-3.8-flash",
-      "headings": [
-        "統計",
-        "新着情報 統計の公表",
-        "その他のお知らせ",
-        "研究・分析レポート",
-        "主要統計",
-        "調査にご協力いただいている方へ",
-        "お知らせ",
-        "統計調査に関する経産省の取組",
-        "関連リンク",
-        "第３次産業活動指数 サービス産業の動きから見る日本の景気",
-        "結果の概要【プレス情報 2026年10月分】 （2026年12月16日発表）",
-        "第３次産業活動は、足踏みがみられる。"
-      ],
-      "links": [
-        {
-          "title": "第3次産業活動指数(10月分)",
-          "url": "https://www.meti.go.jp/statistics/tyo/sanzi/result-1.html"
-        },
-        {
-          "title": "商業動態統計確報(10月分)",
-          "url": "https://www.meti.go.jp/statistics/tyo/syoudou/result/kakuho_2.html"
-        },
-        {
-          "title": "経済産業省生産動態統計 時系列表(61ヶ月)",
-          "url": "https://www.meti.go.jp/statistics/tyo/seidou/result/ichiran/08_seidou.html"
-        },
-        {
-          "title": "製造工業生産能力・稼働率指数(10月分)",
-          "url": "https://www.meti.go.jp/statistics/tyo/iip/result-1.html"
-        },
-        {
-          "title": "石油統計速報(10月分)",
-          "url": "https://www.meti.go.jp/statistics/tyo/sekiyuso/result.html"
-        },
-        {
-          "title": "製造工業生産予測指数(11月調査)",
-          "url": "https://www.meti.go.jp/statistics/tyo/yosoku/result-1.html"
-        },
-        {
-          "title": "鉱工業出荷内訳表・総供給表(10月分)",
-          "url": "https://www.meti.go.jp/statistics/tyo/utiwake/b2020_result-2.html"
-        },
-        {
-          "title": "商業動態統計速報(10月分)",
-          "url": "https://www.meti.go.jp/statistics/tyo/syoudou/result/sokuho_1.html"
-        },
-        {
-          "title": "経済産業省企業活動基本調査(2025年調査確報)",
-          "url": "https://www.meti.go.jp/statistics/tyo/kikatu/index.html"
-        },
-        {
-          "title": "特定サービス産業動態統計確報(12月分)",
-          "url": "https://www.meti.go.jp/statistics/tyo/tokusabido/result-2.html"
-        },
-        {
-          "title": "特定サービス産業動態統計速報(12月分)",
-          "url": "https://www.meti.go.jp/statistics/tyo/tokusabido/result-1.html"
-        },
-        {
-          "title": "鉄鋼生産内訳月報(12月分)",
-          "url": "https://www.meti.go.jp/statistics/sei/tekkousei/index.html"
-        }
-      ],
-      "crawled_pages": [
-        {
-          "url": "https://www.meti.go.jp/statistics/index.html",
-          "depth": 0,
-          "title": "経産省 統計（下層追跡）"
-        },
-        {
-          "url": "https://www.meti.go.jp/statistics/tyo/sanzi/result-1.html",
-          "depth": 1,
-          "title": "第3次産業活動指数(10月分)"
-        },
-        {
-          "url": "https://www.meti.go.jp/statistics/tyo/syoudou/result/kakuho_2.html",
-          "depth": 1,
-          "title": "商業動態統計確報(10月分)"
-        },
-        {
-          "url": "https://www.meti.go.jp/statistics/tyo/sanzi/index.html",
-          "depth": 2,
-          "title": "第３次産業活動指数(トップページ)"
-        }
-      ],
-      "excerpt_length": 8502
-    }
+      "PDF解析エラー等により、第3次産業活動指数や生産能力・稼働率指数の「概要冊子」および「季節指数利用上の注意」の詳細内容が未取得。",
+      "商業動態統計確報の具体的な販売額数値や品目別データは、リンク先のExcel数値表またはe-Stat上にのみ存在し抜粋HTML上には記載がない。",
+      "生産動態統計の各業種・品目の詳細な生産数量・金額は、リンク先の確報・時系列表Excel内に格納されており抜粋からは読み取れない。"
+    ]
   }
 ]
