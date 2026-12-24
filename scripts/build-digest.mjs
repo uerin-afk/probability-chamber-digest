@@ -32,7 +32,7 @@ const SOURCES = [
   {
     id: "mof-jgbs",
     agency: "MOF",
-    title: "財務省 我が国の財務状況（下層追跡＋PDF）",
+    title: "財務省 我が国の財務状況（PDF直指定）",
     url: "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/04.pdf",
     allowedPrefixes: ["/jgbs/"],
     keywords: ["国債", "発行", "入札", "利回り", "償還", "債務"],
