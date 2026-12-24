@@ -21,6 +21,9 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Install dependencies
+        run: npm install pdf-parse
+
       - name: Run build-digest.mjs
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
