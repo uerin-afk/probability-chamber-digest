@@ -6,11 +6,11 @@ const DIGEST_MODEL = process.env.DIGEST_MODEL || "gemini-3.8-flash";
 const DATA_DIR = path.resolve("data");
 const DIGEST_PATH = path.join(DATA_DIR, "digest.json");
 
-// 下層ページ追跡の上限（1〜2段・1ソースあたり最大4ページ・合計抜粋30000字）
+// 合計6万字まで許容し、1ページあたりも1.5万字に拡張
 const MAX_DEPTH = 2;
 const MAX_PAGES_PER_SOURCE = 4;
-const MAX_EXCERPT_CHARS = 30000;
-const PER_PAGE_EXCERPT_CHARS = 10000;
+const MAX_EXCERPT_CHARS = 60000;
+const PER_PAGE_EXCERPT_CHARS = 15000;
 
 const SOURCES = [
   {
