@@ -2,8 +2,8 @@ name: Build Digest
 
 on:
   schedule:
-    # 毎月1日の 00:00 UTC（日本時間 09:00）
-    - cron: "0 0 1 * *"
+    # 毎年 4月・10月の1日 00:00 UTC（日本時間 09:00）
+    - cron: "0 0 1 10,4 *"
   workflow_dispatch:
 
 permissions:
