@@ -190,6 +190,22 @@ async function fetchPdfText(url, maxChars = PER_PAGE_EXCERPT_CHARS) {
 }
 
 async function crawlSource(source) {
+  async function crawlSource(source) {
+  if (source.url.toLowerCase().endsWith(".pdf")) {
+    const res = await fetchPdfText(source.url, PER_PAGE_EXCERPT_CHARS);
+    if (res.skipped) {
+      console.log(`PDFスキップ: ${source.url} (${res.reason})`);
+      return {
+        excerpt: "",
+        skippedPdfs: [`${source.title}: ${res.reason}`],
+      };
+    }
+    console.log(`PDF直指定 取得OK: ${source.url} (${res.pages}p / ${res.text.length}文字)`);
+    return {
+      excerpt: `[PDF ${res.pages}p] ${source.title} (${source.url})\n${res.text}`,
+      skippedPdfs: [],
+    };
+  }
   const visited = new Set();
   const queue = [{ url: source.url, depth: 0 }];
   const excerpts = [];
