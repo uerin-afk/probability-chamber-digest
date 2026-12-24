@@ -22,8 +22,8 @@ const SOURCES = [
   {
     id: "mof-budget-index",
     agency: "MOF",
-    title: "財務省 予算（下層追跡＋PDF）",
-    url: "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/index.html",
+    title: "財務省 令和8年度予算のポイント（PDF直指定）",
+    url: "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/01.pdf",
     allowedPrefixes: ["/policy/budget/"],
     keywords: ["予算", "概算要求", "補正", "財投", "財政", "ポイント"],
     maxDepth: 3,
@@ -32,8 +32,8 @@ const SOURCES = [
   {
     id: "mof-jgbs",
     agency: "MOF",
-    title: "財務省 国債・債務管理（下層追跡＋PDF）",
-    url: "https://www.mof.go.jp/jgbs/index.html",
+    title: "財務省 我が国の財務状況（下層追跡＋PDF）",
+    url: "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/04.pdf",
     allowedPrefixes: ["/jgbs/"],
     keywords: ["国債", "発行", "入札", "利回り", "償還", "債務"],
     maxDepth: 3,
@@ -196,6 +196,88 @@ async function crawlSource(source) {
   const pdfCandidates = [];
   const skippedPdfs = [];
   let totalChars = 0;
+
+  async function crawlSource(source) {
+  // URLが直接 .pdf の場合は、HTML巡回をスキップしてそのPDFだけ直接読む
+  if (source.url.toLowerCase().endsWith(".pdf")) {
+    const res = await fetchPdfText(source.url, PER_PAGE_EXCERPT_CHARS);
+    if (res.skipped) {
+      console.log(`PDFスキップ: ${source.url} (${res.reason})`);
+      return {
+        excerpt: "",
+        skippedPdfs: [`${source.title}: ${res.reason}`],
+      };
+    }
+    console.log(`PDF直指定 取得OK: ${source.url} (${res.pages}p / ${res.text.length}文字)`);
+    return {
+      excerpt: `[PDF ${res.pages}p] ${source.title} (${source.url})\n${res.text}`,
+      skippedPdfs: [],
+    };
+  }
+
+  const visited = new Set();
+  const queue = [{ url: source.url, depth: 0 }];
+  const excerpts = [];
+  const pdfCandidates = [];
+  const skippedPdfs = [];
+  let totalChars = 0;
+
+  while (queue.length > 0 && visited.size < (source.maxPages || MAX_PAGES_PER_SOURCE)) {
+    const { url, depth } = queue.shift();
+    if (visited.has(url)) continue;
+    visited.add(url);
+
+    try {
+      const { html, text } = await fetchHtmlPage(url);
+      if (totalChars < MAX_EXCERPT_CHARS) {
+        const chunk = `[HTML depth=${depth}] ${url}\n${text}`;
+        excerpts.push(chunk);
+        totalChars += chunk.length;
+      }
+
+      const links = extractLinks(html, url);
+      for (const link of links) {
+        const matched = source.keywords.some((kw) => link.text.includes(kw));
+        if (isAllowedPdfUrl(link.url, source) && matched) {
+          if (!pdfCandidates.some((p) => p.url === link.url)) {
+            pdfCandidates.push(link);
+          }
+        } else if (
+          depth < (source.maxDepth || MAX_DEPTH) &&
+          isAllowedHtmlUrl(link.url, source) &&
+          matched &&
+          !visited.has(link.url)
+        ) {
+          queue.push({ url: link.url, depth: depth + 1 });
+        }
+      }
+    } catch (err) {
+      console.warn(`HTML取得失敗: ${url} (${err.message})`);
+    }
+  }
+
+  // 見つかったPDFを上限本数まで読み込む（画像PDFや5MB超は自動スキップ）
+  let pdfLoaded = 0;
+  for (const pdf of pdfCandidates) {
+    if (pdfLoaded >= MAX_PDFS_PER_SOURCE || totalChars >= MAX_EXCERPT_CHARS) break;
+    const res = await fetchPdfText(pdf.url, PER_PAGE_EXCERPT_CHARS);
+    if (res.skipped) {
+      console.log(`PDFスキップ: ${pdf.url} (${res.reason})`);
+      skippedPdfs.push(`${pdf.text || pdf.url}: ${res.reason}`);
+      continue;
+    }
+    const chunk = `[PDF ${res.pages}p] ${pdf.text} (${pdf.url})\n${res.text}`;
+    excerpts.push(chunk);
+    totalChars += chunk.length;
+    pdfLoaded += 1;
+    console.log(`PDF取得OK: ${pdf.url} (${res.pages}p / ${res.text.length}文字)`);
+  }
+
+  return {
+    excerpt: excerpts.join("\n\n").slice(0, MAX_EXCERPT_CHARS),
+    skippedPdfs,
+  };
+}
 
   while (queue.length > 0 && visited.size < (source.maxPages || MAX_PAGES_PER_SOURCE)) {
     const { url, depth } = queue.shift();
