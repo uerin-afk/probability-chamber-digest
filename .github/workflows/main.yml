@@ -22,7 +22,7 @@ jobs:
           node-version: "22"
 
       - name: Install dependencies
-        run: npm install pdf-parse
+        run: npm install pdf-parse@1.1.1
 
       - name: Run build-digest.mjs
         env:
