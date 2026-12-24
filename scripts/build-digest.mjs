@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+const API_KEY = process.env.GEMINI_API_KEY || "";
+const DIGEST_MODEL = process.env.DIGEST_MODEL || "gemini-3.8-flash";
 const DATA_DIR = path.resolve("data");
 const DIGEST_PATH = path.join(DATA_DIR, "digest.json");
 
@@ -42,6 +44,18 @@ const HEADERS = {
   "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
 };
 
+const DIGEST_SYSTEM_PROMPT = `
+あなたは公的機関（財務省・経済産業省）の公開Webページ抜粋から、後段の政策評価AIに渡す「整理済みダイジェストJSON」を作る軽量ETLエージェントです。
+【厳守ルール】
+1. 入力の抜粋・見出し・リンクに書かれていない数値や事実を捏造しないこと。
+2. 4学派の評価・政治的意見・善悪判断は一切書かないこと（事実整理のみ）。
+3. summary_note は200文字以内で「このページで何の資料が公開されているか」を簡潔にまとめること。
+4. key_figures は抜粋内に明記された重要な数値・基準年月・対象範囲のみを最大5件抽出すること（無ければ空配列 []）。
+5. known_gaps は「HTML入口には載っていないが、リンク先のPDF/別表にあると思われる項目」と「本文から読み取れない未公表・未定項目」を区別して最大3〜4件に整理すること。
+`.trim();
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 function stripHtml(html) {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
@@ -63,7 +77,7 @@ function extractHeadings(html) {
     const t = stripHtml(m[1]);
     if (t && t.length >= 2 && t.length <= 100) out.push(t);
   }
-  return [...new Set(out)].slice(0, 8);
+  return [...new Set(out)].slice(0, 10);
 }
 
 function extractMatchedLinks(html, baseUrl, keywords) {
@@ -86,14 +100,16 @@ function extractMatchedLinks(html, baseUrl, keywords) {
     } catch {
       // skip invalid URL
     }
-    if (out.length >= 8) break;
+    if (out.length >= 10) break;
   }
   return out;
 }
 
 function extractFigures(text) {
-  const matches = text.match(/(?:令和\d+年度?|20\d{2}年)[^。]{0,24}(?:\d[\d,.]*\s*(?:兆|億|万円|%|ポイント|件))/g) || [];
-  return [...new Set(matches.map((s) => s.trim()))].slice(0, 8);
+  const matches =
+    text.match(/(?:令和\d+年度?|20\d{2}年)[^。]{0,24}(?:\d[\d,.]*\s*(?:兆|億|万円|%|ポイント|件))/g) ||
+    [];
+  return [...new Set(matches.map((s) => s.trim()))].slice(0, 5);
 }
 
 async function fetchSource(src) {
@@ -122,7 +138,7 @@ async function fetchSource(src) {
       headings: extractHeadings(html),
       links: extractMatchedLinks(html, src.url, src.keywords),
       figures: extractFigures(text),
-      excerpt: text.slice(0, 4000),
+      excerpt: text.slice(0, 30000),
     };
   } catch (err) {
     return {
@@ -134,6 +150,85 @@ async function fetchSource(src) {
       figures: [],
       excerpt: "",
     };
+  }
+}
+
+async function fetchWithRetry(url, options, maxRetries = 3) {
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    const res = await fetch(url, options);
+    if (res.ok) return res;
+    const errText = await res.text();
+    const isRetryable = res.status === 503 || res.status === 429 || res.status >= 500;
+    if (isRetryable && attempt < maxRetries) {
+      const waitMs = attempt * 4000;
+      console.warn(
+        `[digest-llm] API error (${res.status}). Retrying in ${waitMs / 1000}s... (${attempt}/${maxRetries})`
+      );
+      await sleep(waitMs);
+      continue;
+    }
+    throw new Error(`Gemini API error (${res.status}): ${errText}`);
+  }
+}
+
+async function summarizeWithLightModel(src, fetched) {
+  if (!API_KEY || !fetched.ok) return null;
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${DIGEST_MODEL}:generateContent?key=${API_KEY}`;
+  const linkLines = fetched.links
+    .slice(0, 8)
+    .map((l) => `- ${l.title}: ${l.url}`)
+    .join("\n");
+
+  const userPrompt = `
+${DIGEST_SYSTEM_PROMPT}
+
+【出力JSONスキーマ】
+{
+  "summary_note": "200文字以内の要点まとめ",
+  "key_figures": ["明記された数値・基準期間1"],
+  "known_gaps": ["[別PDF/表あり] 項目名", "[未公表/未定] 項目名"]
+}
+
+【入力データ】
+- 所管省庁: ${src.agency}
+- タイトル: ${src.title}
+- 出典URL: ${src.url}
+- 主な見出し: ${fetched.headings.join(" / ") || "なし"}
+- 関連リンク:
+${linkLines || "なし"}
+- 本文抜粋（最大30000文字）:
+${fetched.excerpt || "なし"}
+`.trim();
+
+  try {
+    const res = await fetchWithRetry(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: userPrompt }] }],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: "application/json",
+        },
+      }),
+    });
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) return null;
+    const parsed = JSON.parse(rawText);
+    return {
+      summary_note: typeof parsed.summary_note === "string" ? parsed.summary_note.trim() : "",
+      key_figures: Array.isArray(parsed.key_figures)
+        ? parsed.key_figures.filter(Boolean).slice(0, 5)
+        : [],
+      known_gaps: Array.isArray(parsed.known_gaps)
+        ? parsed.known_gaps.filter(Boolean).slice(0, 4)
+        : [],
+    };
+  } catch (err) {
+    console.warn(`[digest-llm] ${src.id} failed, fallback to rule-based: ${err.message}`);
+    return null;
   }
 }
 
@@ -157,30 +252,35 @@ async function main() {
   const today = new Date().toISOString().slice(0, 10);
   const period = today.slice(0, 7);
 
-  // 手動エントリ（または既存でmanualフラグ付きのもの）は保持
+  // 手動エントリは上書きせずに保持
   const preserved = existing.filter((item) => isManualEntry(item));
+  const legacySeed = existing.filter(
+    (item) =>
+      !isManualEntry(item) &&
+      String(item?.bill_id || "").endsWith("-digest-001")
+  );
   const prevAutoMap = new Map(
     existing
       .filter((item) => !isManualEntry(item) && item?.bill_id)
       .map((item) => [item.bill_id, item])
   );
 
+  if (!API_KEY) {
+    console.warn("[digest-llm] GEMINI_API_KEY not set. Running rule-based extraction only.");
+  }
+
   const autoEntries = [];
   for (const src of SOURCES) {
     const billId = `2026-${src.id}`;
     const prev = prevAutoMap.get(billId);
+    console.log(`[digest] Fetching ${src.id} (${src.url})`);
     const fetched = await fetchSource(src);
+    const llmDigest = await summarizeWithLightModel(src, fetched);
 
-    const linkSummary = fetched.links
-      .slice(0, 4)
-      .map((l) => `${l.title} (${l.url})`)
-      .join(" / ");
-
-    const summaryNote = fetched.ok
+    const fallbackSummary = fetched.ok
       ? [
           `自動抽出（${today}）`,
           fetched.headings.length ? `見出し: ${fetched.headings.slice(0, 4).join(" / ")}` : "",
-          linkSummary ? `関連リンク: ${linkSummary}` : "",
         ]
           .filter(Boolean)
           .join(" | ")
@@ -193,30 +293,33 @@ async function main() {
       source_url: src.url,
       reference_period: period,
       submitted_at: prev?.submitted_at || today,
-      status: fetched.ok ? "自動抽出済" : "取得失敗",
+      status: fetched.ok ? (llmDigest ? "要約済" : "自動抽出済") : "取得失敗",
       manual: false,
-      summary_note: fetched.ok ? summaryNote : prev?.summary_note || summaryNote,
-      key_figures: fetched.figures.length ? fetched.figures : prev?.key_figures || [],
-      known_gaps: prev?.known_gaps || [
-        "HTML入口外のPDF・別表の確定数値",
-        "財源・前提条件の注記",
-      ],
+      summary_note:
+        llmDigest?.summary_note || (fetched.ok ? fallbackSummary : prev?.summary_note || fallbackSummary),
+      key_figures:
+        llmDigest?.key_figures?.length
+          ? llmDigest.key_figures
+          : fetched.figures.length
+            ? fetched.figures
+            : prev?.key_figures || [],
+      known_gaps:
+        llmDigest?.known_gaps?.length
+          ? llmDigest.known_gaps
+          : prev?.known_gaps || [
+              "[別PDF/表あり] HTML入口外の確定数値・別表",
+              "[未公表/未定] 財源・前提条件の注記",
+            ],
       digest_meta: {
         fetched_at: fetched.fetched_at,
         ok: fetched.ok,
+        summarized_by: llmDigest ? DIGEST_MODEL : "rule-based",
         headings: fetched.headings,
         links: fetched.links,
         excerpt_length: fetched.excerpt.length,
       },
     });
   }
-
-  // 既存の digest-001 系（手入力雛形）も manual: true 扱いにしたい場合は残す
-  const legacySeed = existing.filter(
-    (item) =>
-      !isManualEntry(item) &&
-      String(item?.bill_id || "").endsWith("-digest-001")
-  );
 
   const merged = [...preserved, ...legacySeed, ...autoEntries];
   fs.writeFileSync(DIGEST_PATH, JSON.stringify(merged, null, 2) + "\n", "utf8");
