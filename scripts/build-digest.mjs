@@ -14,8 +14,8 @@ const DIGEST_PATH = path.join(DATA_DIR, "digest.json");
 // 下層ページ追跡上限
 const MAX_DEPTH = 3;
 const MAX_PAGES_PER_SOURCE = 6;
-const MAX_EXCERPT_CHARS = 60000;
-const PER_PAGE_EXCERPT_CHARS = 10000;
+const MAX_EXCERPT_CHARS = 120000;
+const PER_PAGE_EXCERPT_CHARS = 20000;
 const MAX_PDFS_PER_SOURCE = 2; // 1ソースあたり最大2本までPDFを読む
 
 const SOURCES = [
