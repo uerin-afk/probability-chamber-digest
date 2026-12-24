@@ -1,0 +1,36 @@
+[
+  {
+    "bill_id": "2026-mof-digest-001",
+    "bill_title": "予算・決算（令和8年度補正／令和9年度概算要求の論点）",
+    "source_agency": "MOF",
+    "source_url": "https://www.mof.go.jp/policy/budget/index.html",
+    "reference_period": "2026-12",
+    "submitted_at": "2026-12-24",
+    "status": "審議中",
+    "summary_note": "手入力メモ：入口HTMLでは別紙PDF・表の数値が切れやすい。投資枠の総額・財源内訳・剰余金実績を追記して評価に回す。",
+    "key_figures": [
+      "基準時点：2026年12月"
+    ],
+    "known_gaps": [
+      "令和9年度一般会計概算要求の総額・内訳",
+      "代替財源・公債依存度の見通し"
+    ]
+  },
+  {
+    "bill_id": "2026-meti-digest-001",
+    "bill_title": "鉱工業生産・稼働率指数（10月分・基準ダイジェスト）",
+    "source_agency": "METI",
+    "source_url": "https://www.meti.go.jp/statistics/index.html",
+    "reference_period": "2026-12",
+    "submitted_at": "2026-12-24",
+    "status": "公表済",
+    "summary_note": "手入力メモ：確報値・業種別寄与度・在庫循環の要点をここに足す。",
+    "key_figures": [
+      "基準時点：2026年12月"
+    ],
+    "known_gaps": [
+      "業種別の設備稼働率寄与度",
+      "次期予測指数の前提条件"
+    ]
+  }
+]
