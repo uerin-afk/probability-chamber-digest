@@ -32,5 +32,302 @@
       "業種別の設備稼働率寄与度",
       "次期予測指数の前提条件"
     ]
+  },
+  {
+    "bill_id": "2026-mof-budget-index",
+    "bill_title": "予算・決算（公開インデックス自動抽出）",
+    "source_agency": "MOF",
+    "source_url": "https://www.mof.go.jp/policy/budget/index.html",
+    "reference_period": "2026-12",
+    "submitted_at": "2026-12-24",
+    "status": "自動抽出済",
+    "manual": false,
+    "summary_note": "自動抽出（2026-12-24） | 見出し: 予算・決算（国のお金の使い道） / 注目情報 / 毎年度の予算・決算 / わが国の財政状況",
+    "key_figures": [],
+    "known_gaps": [
+      "[別PDF/表あり] HTML入口外の確定数値・別表",
+      "[未公表/未定] 財源・前提条件の注記"
+    ],
+    "digest_meta": {
+      "fetched_at": "2026-12-24T12:53:36.979Z",
+      "ok": true,
+      "summarized_by": "rule-based",
+      "headings": [
+        "予算・決算（国のお金の使い道）",
+        "注目情報",
+        "毎年度の予算・決算",
+        "わが国の財政状況",
+        "財政状況の報告",
+        "予算トピックス",
+        "関連資料・データ",
+        "よくあるご質問",
+        "審議会・研究会",
+        "出版物等"
+      ],
+      "links": [
+        {
+          "title": "予算・決算",
+          "url": "https://www.mof.go.jp/policy/budget/index.html"
+        },
+        {
+          "title": "関税制度",
+          "url": "https://www.mof.go.jp/policy/customs_tariff/index.html"
+        },
+        {
+          "title": "財政投融資",
+          "url": "https://www.mof.go.jp/policy/filp/index.html"
+        },
+        {
+          "title": "財務省の予算・決算",
+          "url": "https://www.mof.go.jp/about_mof/mof_budget/index.htm"
+        },
+        {
+          "title": "財政を知る、考える",
+          "url": "https://www.mof.go.jp/public_relations/zaisei_kyouiku/index.html"
+        },
+        {
+          "title": "予算・決算",
+          "url": "https://www.mof.go.jp/statistics/#jump1"
+        },
+        {
+          "title": "関税制度",
+          "url": "https://www.mof.go.jp/statistics/#jump3"
+        },
+        {
+          "title": "財政投融資",
+          "url": "https://www.mof.go.jp/statistics/#jump7"
+        },
+        {
+          "title": "令和７年度決算の説明",
+          "url": "https://www.mof.go.jp/policy/budget/budger_workflow/account/fy2025/ke_setsumei07.html"
+        },
+        {
+          "title": "令和７年度決算の国会提出",
+          "url": "https://www.mof.go.jp/policy/budget/budger_workflow/account/fy2025/ke0811.html"
+        }
+      ],
+      "excerpt_length": 1599
+    }
+  },
+  {
+    "bill_id": "2026-mof-top",
+    "bill_title": "財務省トップ（新着・制度要点）",
+    "source_agency": "MOF",
+    "source_url": "https://www.mof.go.jp/",
+    "reference_period": "2026-12",
+    "submitted_at": "2026-12-24",
+    "status": "自動抽出済",
+    "manual": false,
+    "summary_note": "自動抽出（2026-12-24） | 見出し: 重要情報 / ピックアップ情報 / 注目情報 / 広報誌",
+    "key_figures": [],
+    "known_gaps": [
+      "[別PDF/表あり] HTML入口外の確定数値・別表",
+      "[未公表/未定] 財源・前提条件の注記"
+    ],
+    "digest_meta": {
+      "fetched_at": "2026-12-24T12:53:37.648Z",
+      "ok": true,
+      "summarized_by": "rule-based",
+      "headings": [
+        "重要情報",
+        "ピックアップ情報",
+        "注目情報",
+        "広報誌",
+        "よく使われているメニュー",
+        "政策一覧",
+        "新着情報",
+        "令和8年12月24日（木曜日）のお知らせ",
+        "令和8年12月23日（水曜日）のお知らせ",
+        "お役立ちリンク"
+      ],
+      "links": [
+        {
+          "title": "予算・決算",
+          "url": "https://www.mof.go.jp/policy/budget/index.html"
+        },
+        {
+          "title": "関税制度",
+          "url": "https://www.mof.go.jp/policy/customs_tariff/index.html"
+        },
+        {
+          "title": "財政投融資",
+          "url": "https://www.mof.go.jp/policy/filp/index.html"
+        },
+        {
+          "title": "財務省の予算・決算",
+          "url": "https://www.mof.go.jp/about_mof/mof_budget/index.htm"
+        },
+        {
+          "title": "財政を知る、考える",
+          "url": "https://www.mof.go.jp/public_relations/zaisei_kyouiku/index.html"
+        },
+        {
+          "title": "予算・決算",
+          "url": "https://www.mof.go.jp/statistics/#jump1"
+        },
+        {
+          "title": "関税制度",
+          "url": "https://www.mof.go.jp/statistics/#jump3"
+        },
+        {
+          "title": "企業統計",
+          "url": "https://www.mof.go.jp/statistics/#jump5"
+        },
+        {
+          "title": "財政投融資",
+          "url": "https://www.mof.go.jp/statistics/#jump7"
+        },
+        {
+          "title": "財務省が所管する統計調査をご利用の皆様へ",
+          "url": "https://www.mof.go.jp/statistics/#jump11"
+        }
+      ],
+      "excerpt_length": 2693
+    }
+  },
+  {
+    "bill_id": "2026-meti-statistics-index",
+    "bill_title": "経済産業省 統計インデックス（自動抽出）",
+    "source_agency": "METI",
+    "source_url": "https://www.meti.go.jp/statistics/index.html",
+    "reference_period": "2026-12",
+    "submitted_at": "2026-12-24",
+    "status": "自動抽出済",
+    "manual": false,
+    "summary_note": "自動抽出（2026-12-24） | 見出し: 統計 / 新着情報 統計の公表 / その他のお知らせ / 研究・分析レポート",
+    "key_figures": [],
+    "known_gaps": [
+      "[別PDF/表あり] HTML入口外の確定数値・別表",
+      "[未公表/未定] 財源・前提条件の注記"
+    ],
+    "digest_meta": {
+      "fetched_at": "2026-12-24T12:53:38.051Z",
+      "ok": true,
+      "summarized_by": "rule-based",
+      "headings": [
+        "統計",
+        "新着情報 統計の公表",
+        "その他のお知らせ",
+        "研究・分析レポート",
+        "主要統計",
+        "調査にご協力いただいている方へ",
+        "お知らせ",
+        "統計調査に関する経産省の取組",
+        "関連リンク"
+      ],
+      "links": [
+        {
+          "title": "第3次産業活動指数(10月分)",
+          "url": "https://www.meti.go.jp/statistics/tyo/sanzi/result-1.html"
+        },
+        {
+          "title": "商業動態統計確報(10月分)",
+          "url": "https://www.meti.go.jp/statistics/tyo/syoudou/result/kakuho_2.html"
+        },
+        {
+          "title": "経済産業省生産動態統計 時系列表(61ヶ月)",
+          "url": "https://www.meti.go.jp/statistics/tyo/seidou/result/ichiran/08_seidou.html#menu2"
+        },
+        {
+          "title": "製造工業生産能力・稼働率指数(10月分)",
+          "url": "https://www.meti.go.jp/statistics/tyo/iip/result-1.html"
+        },
+        {
+          "title": "経済産業省生産動態統計確報(10月分)",
+          "url": "https://www.meti.go.jp/statistics/tyo/seidou/result/ichiran/08_seidou.html"
+        },
+        {
+          "title": "製造工業生産予測指数(11月調査)",
+          "url": "https://www.meti.go.jp/statistics/tyo/yosoku/result-1.html"
+        },
+        {
+          "title": "鉱工業出荷内訳表・総供給表(10月分)",
+          "url": "https://www.meti.go.jp/statistics/tyo/utiwake/b2020_result-2.html"
+        },
+        {
+          "title": "経済産業省企業活動基本調査(2025年調査確報)",
+          "url": "https://www.meti.go.jp/statistics/tyo/kikatu/index.html"
+        },
+        {
+          "title": "特定サービス産業動態統計確報(12月分)",
+          "url": "https://www.meti.go.jp/statistics/tyo/tokusabido/result-2.html"
+        },
+        {
+          "title": "鉄鋼生産内訳月報(12月分)",
+          "url": "https://www.meti.go.jp/statistics/sei/tekkousei/index.html"
+        }
+      ],
+      "excerpt_length": 2678
+    }
+  },
+  {
+    "bill_id": "2026-meti-top",
+    "bill_title": "経産省トップ（産業・エネルギー要点）",
+    "source_agency": "METI",
+    "source_url": "https://www.meti.go.jp/",
+    "reference_period": "2026-12",
+    "submitted_at": "2026-12-24",
+    "status": "自動抽出済",
+    "manual": false,
+    "summary_note": "自動抽出（2026-12-24） | 見出し: ここから本文 / 注目ワード / METI Journal オンライン / 政策一覧",
+    "key_figures": [],
+    "known_gaps": [
+      "[別PDF/表あり] HTML入口外の確定数値・別表",
+      "[未公表/未定] 財源・前提条件の注記"
+    ],
+    "digest_meta": {
+      "fetched_at": "2026-12-24T12:53:38.909Z",
+      "ok": true,
+      "summarized_by": "rule-based",
+      "headings": [
+        "ここから本文",
+        "注目ワード",
+        "METI Journal オンライン",
+        "政策一覧"
+      ],
+      "links": [
+        {
+          "title": "経済産業省 について",
+          "url": "https://www.meti.go.jp/intro/index.html"
+        },
+        {
+          "title": "経済産業省の仕組み",
+          "url": "https://www.meti.go.jp/intro/index.html#shikumi"
+        },
+        {
+          "title": "経済産業省のMVV",
+          "url": "https://www.meti.go.jp/intro/mvv/index.html"
+        },
+        {
+          "title": "中小企業省力化投資補助金",
+          "url": "https://shoryokuka.smrj.go.jp/"
+        },
+        {
+          "title": "「エネルギー白書2026」で振り返る（前編）",
+          "url": "https://www.enecho.meti.go.jp/about/special/johoteikyo/energyhakusho2026.html"
+        },
+        {
+          "title": "「令和8年熊本地震復興支援投資事業有限責任組合」が設立されました",
+          "url": "https://www.meti.go.jp/press/2026/12/20261223001.html"
+        },
+        {
+          "title": "産業構造審議会 通商・貿易分科会 安全保障貿易管理小委員会において「中間報告」を取りまとめました",
+          "url": "https://www.meti.go.jp/press/2026/12/20261222002.html"
+        },
+        {
+          "title": "髙木経済産業副大臣がブルネイ・ダルサラーム国のワン・ハドフィ駐日特命全権大使と会談を行いました",
+          "url": "https://www.meti.go.jp/press/2026/12/20261221003.html"
+        },
+        {
+          "title": "中小企業のサイバーセキュリティ能力強化に関するG7サイバーセキュリティ・ワーキンググループ共同声明が公表されました",
+          "url": "https://www.meti.go.jp/press/2026/12/20261221002.html"
+        },
+        {
+          "title": "「防衛産業基盤戦略」を策定しました",
+          "url": "https://www.meti.go.jp/press/2026/12/20261218003.html"
+        }
+      ],
+      "excerpt_length": 10840
+    }
   }
 ]
