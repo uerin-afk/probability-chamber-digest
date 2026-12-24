@@ -22,14 +22,6 @@ const SOURCES = [
     keywords: ["予算", "決算", "概算要求", "補正", "財投", "財政"],
   },
   {
-    id: "nta-tax-statistics",
-    agency: "NTA",
-    title: "国税庁 税務統計（下層追跡）",
-    url: "https://www.nta.go.jp/publication/statistics/kokuzeicho/tokei.htm",
-    allowedPrefixes: ["/publication/statistics/"],
-    keywords: ["統計", "申告", "所得税", "法人税", "消費税", "源泉", "給与", "標本調査"],
-  },
-  {
     id: "mof-jgbs",
     agency: "MOF",
     title: "財務省 国債・債務管理（下層追跡）",
