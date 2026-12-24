@@ -22,12 +22,12 @@ const SOURCES = [
     keywords: ["予算", "決算", "概算要求", "補正", "財投", "財政"],
   },
   {
-    id: "mof-tax-policy",
-    agency: "MOF",
-    title: "財務省 税制（下層追跡）",
-    url: "https://www.mof.go.jp/policy/tax_policy/index.html",
-    allowedPrefixes: ["/policy/tax_policy/"],
-    keywords: ["税制", "改正", "大綱", "関税", "租税", "控除", "課税"],
+    id: "nta-tax-statistics",
+    agency: "NTA",
+    title: "国税庁 税務統計（下層追跡）",
+    url: "https://www.nta.go.jp/publication/statistics/kokuzeicho/tokei.htm",
+    allowedPrefixes: ["/publication/statistics/"],
+    keywords: ["統計", "申告", "所得税", "法人税", "消費税", "源泉", "給与", "標本調査"],
   },
   {
     id: "mof-jgbs",
