@@ -188,6 +188,7 @@ async function fetchPdfText(url, maxChars = PER_PAGE_EXCERPT_CHARS) {
     return { skipped: true, reason: `PDF解析エラー: ${err.message}`, text: "" };
   }
 }
+
 async function crawlSource(source) {
   // URLが直接 .pdf の場合は、HTML巡回をスキップしてそのPDFだけ直接読む
   if (source.url.toLowerCase().endsWith(".pdf")) {
@@ -263,62 +264,6 @@ async function crawlSource(source) {
     pdfLoaded += 1;
     console.log(`PDF取得OK: ${pdf.url} (${res.pages}p / ${res.text.length}文字)`);
   }
-
-  return {
-    excerpt: excerpts.join("\n\n").slice(0, MAX_EXCERPT_CHARS),
-    skippedPdfs,
-  };
-}
-
-  while (queue.length > 0 && visited.size < (source.maxPages || MAX_PAGES_PER_SOURCE)) {
-    const { url, depth } = queue.shift();
-    if (visited.has(url)) continue;
-    visited.add(url);
-
-    try {
-      const { html, text } = await fetchHtmlPage(url);
-      if (totalChars < MAX_EXCERPT_CHARS) {
-        const chunk = `[HTML depth=${depth}] ${url}\n${text}`;
-        excerpts.push(chunk);
-        totalChars += chunk.length;
-      }
-
-      const links = extractLinks(html, url);
-      for (const link of links) {
-        const matched = source.keywords.some((kw) => link.text.includes(kw));
-        if (isAllowedPdfUrl(link.url, source) && matched) {
-          if (!pdfCandidates.some((p) => p.url === link.url)) {
-            pdfCandidates.push(link);
-          }
-        } else if (
-          depth < (source.maxDepth || MAX_DEPTH) &&
-          isAllowedHtmlUrl(link.url, source) &&
-          matched &&
-          !visited.has(link.url)
-        ) {
-          queue.push({ url: link.url, depth: depth + 1 });
-        }
-      }
-    } catch (err) {
-      console.warn(`HTML取得失敗: ${url} (${err.message})`);
-    }
-  }
-
-  // 見つかったPDFを上限本数まで読み込む（画像PDFや5MB超は自動スキップ）
-  let pdfLoaded = 0;
-  for (const pdf of pdfCandidates) {
-    if (pdfLoaded >= MAX_PDFS_PER_SOURCE || totalChars >= MAX_EXCERPT_CHARS) break;
-    const res = await fetchPdfText(pdf.url, PER_PAGE_EXCERPT_CHARS);
-    if (res.skipped) {
-      console.log(`PDFスキップ: ${pdf.url} (${res.reason})`);
-      skippedPdfs.push(`${pdf.text || pdf.url}: ${res.reason}`);
-      continue;
-    }
-    const chunk = `[PDF ${res.pages}p] ${pdf.text} (${pdf.url})\n${res.text}`;
-    excerpts.push(chunk);
-    totalChars += chunk.length;
-    pdfLoaded += 1;
-    console.log(`PDF取得OK: ${pdf.url} (${res.pages}p / ${res.text.length}文字)`);
 
   return {
     excerpt: excerpts.join("\n\n").slice(0, MAX_EXCERPT_CHARS),
