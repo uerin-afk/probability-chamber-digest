@@ -6,10 +6,10 @@ const DIGEST_MODEL = process.env.DIGEST_MODEL || "gemini-3.8-flash";
 const DATA_DIR = path.resolve("data");
 const DIGEST_PATH = path.join(DATA_DIR, "digest.json");
 
-// 下層ページ追跡の上限（1〜2段・1ソースあたり最大4ページ・合計抜粋60000字）
+// 既定の下層ページ追跡上限（予算・決算のみソース別設定で depth<=5 まで拡張）
 const MAX_DEPTH = 2;
 const MAX_PAGES_PER_SOURCE = 4;
-const MAX_EXCERPT_CHARS = 60000;
+const MAX_EXCERPT_CHARS = 120000;
 const PER_PAGE_EXCERPT_CHARS = 20000;
 
 const SOURCES = [
@@ -20,6 +20,8 @@ const SOURCES = [
     url: "https://www.mof.go.jp/policy/budget/index.html",
     allowedPrefixes: ["/policy/budget/"],
     keywords: ["予算", "決算", "概算要求", "補正", "財投", "財政"],
+    maxDepth: 5,
+    maxPages: 12,
   },
   {
     id: "mof-jgbs",
@@ -47,7 +49,7 @@ const HEADERS = {
 };
 
 const DIGEST_SYSTEM_PROMPT = `
-あなたは公的機関（財務省・経済産業省）の公開Webページ抜粋（予算・税制・国債・統計の入口＋下層1〜2段）から、後段の政策評価AIに渡す「整理済みダイジェストJSON」を作る軽量ETLエージェントです。
+あなたは公的機関（財務省・経済産業省）の公開Webページ抜粋（予算・決算は最大5段、他は1〜2段）から、後段の政策評価AIに渡す「整理済みダイジェストJSON」を作る軽量ETLエージェントです。
 【厳守ルール】
 1. 入力の抜粋・見出し・リンクに書かれていない数値や事実を捏造しないこと。
 2. 4学派の評価・政治的意見・善悪判断は一切書かないこと（事実整理のみ）。
@@ -156,6 +158,9 @@ async function fetchHtmlPage(url) {
 
 async function fetchSource(src) {
   const now = new Date().toISOString();
+  const maxDepth = src.maxDepth ?? MAX_DEPTH;
+  const maxPages = src.maxPages ?? MAX_PAGES_PER_SOURCE;
+
   const visited = new Set();
   const queue = [{ url: src.url, depth: 0, title: src.title }];
 
@@ -166,7 +171,7 @@ async function fetchSource(src) {
   const crawledPages = [];
   let rootError = "";
 
-  while (queue.length > 0 && crawledPages.length < MAX_PAGES_PER_SOURCE) {
+  while (queue.length > 0 && crawledPages.length < maxPages) {
     const current = queue.shift();
     if (!current || visited.has(current.url)) continue;
     visited.add(current.url);
@@ -190,8 +195,7 @@ async function fetchSource(src) {
       const chunk = `[depth=${current.depth} url=${current.url}]\n${text.slice(0, PER_PAGE_EXCERPT_CHARS)}`;
       excerptChunks.push(chunk);
 
-      // 1〜2段まで許可ディレクトリ配下のHTML下層ページを追跡
-      if (current.depth < MAX_DEPTH) {
+      if (current.depth < maxDepth) {
         const nextCandidates = links
           .filter(
             (l) =>
@@ -199,7 +203,7 @@ async function fetchSource(src) {
           )
           .slice(0, 2);
         for (const next of nextCandidates) {
-          if (queue.length + crawledPages.length >= MAX_PAGES_PER_SOURCE * 2) break;
+          if (queue.length + crawledPages.length >= maxPages * 2) break;
           queue.push({ url: next.url, depth: current.depth + 1, title: next.title });
         }
       }
@@ -342,7 +346,6 @@ async function main() {
   const today = new Date().toISOString().slice(0, 10);
   const period = today.slice(0, 7);
 
-  // 手動エントリ・基準シード（*-digest-001）は保持
   const preserved = existing.filter((item) => isManualEntry(item));
   const legacySeed = existing.filter(
     (item) =>
@@ -363,8 +366,10 @@ async function main() {
   for (const src of SOURCES) {
     const billId = `2026-${src.id}`;
     const prev = prevAutoMap.get(billId);
+    const maxDepth = src.maxDepth ?? MAX_DEPTH;
+    const maxPages = src.maxPages ?? MAX_PAGES_PER_SOURCE;
     console.log(
-      `[digest] Fetching ${src.id} (prefixes=${(src.allowedPrefixes || []).join(",")}, depth<=${MAX_DEPTH}, maxChars=${MAX_EXCERPT_CHARS}): ${src.url}`
+      `[digest] Fetching ${src.id} (prefixes=${(src.allowedPrefixes || []).join(",")}, depth<=${maxDepth}, maxPages=${maxPages}, maxChars=${MAX_EXCERPT_CHARS}): ${src.url}`
     );
     const fetched = await fetchSource(src);
     const llmDigest = await summarizeWithLightModel(src, fetched);
