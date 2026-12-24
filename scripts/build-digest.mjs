@@ -1,32 +1,38 @@
 import fs from "node:fs";
 import path from "node:path";
+import pdfParse from "pdf-parse";
+
+const MAX_PDF_BYTES = 5 * 1024 * 1024; // 5MB上限（超えたらスキップ）
+const MIN_TEXT_CHARS = 100; // これ未満なら画像PDFとみなしてスキップ
+const MIN_CHARS_PER_PAGE = 30; // 1ページあたりの文字数が少なすぎる場合もスキップ
 
 const API_KEY = process.env.GEMINI_API_KEY || "";
 const DIGEST_MODEL = process.env.DIGEST_MODEL || "gemini-3.8-flash";
 const DATA_DIR = path.resolve("data");
 const DIGEST_PATH = path.join(DATA_DIR, "digest.json");
 
-// 既定の下層ページ追跡上限（予算・決算のみソース別設定で depth<=3 まで拡張）
+// 下層ページ追跡上限
 const MAX_DEPTH = 3;
 const MAX_PAGES_PER_SOURCE = 6;
 const MAX_EXCERPT_CHARS = 60000;
 const PER_PAGE_EXCERPT_CHARS = 10000;
+const MAX_PDFS_PER_SOURCE = 2; // 1ソースあたり最大2本までPDFを読む
 
 const SOURCES = [
   {
     id: "mof-budget-index",
     agency: "MOF",
-    title: "財務省 予算・決算（下層追跡）",
-    url: "https://www.mof.go.jp/policy/budget/index.html",
+    title: "財務省 予算（下層追跡＋PDF）",
+    url: "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/index.html",
     allowedPrefixes: ["/policy/budget/"],
-    keywords: ["予算", "決算", "概算要求", "補正", "財投", "財政"],
+    keywords: ["予算", "概算要求", "補正", "財投", "財政", "ポイント"],
     maxDepth: 3,
     maxPages: 6,
   },
   {
     id: "mof-jgbs",
     agency: "MOF",
-    title: "財務省 国債・債務管理（下層追跡）",
+    title: "財務省 国債・債務管理（下層追跡＋PDF）",
     url: "https://www.mof.go.jp/jgbs/index.html",
     allowedPrefixes: ["/jgbs/"],
     keywords: ["国債", "発行", "入札", "利回り", "償還", "債務"],
@@ -36,7 +42,7 @@ const SOURCES = [
   {
     id: "meti-statistics-index",
     agency: "METI",
-    title: "経産省 統計（下層追跡）",
+    title: "経産省 統計（下層追跡＋PDF）",
     url: "https://www.meti.go.jp/statistics/index.html",
     allowedPrefixes: ["/statistics/"],
     keywords: ["鉱工業", "生産", "稼働率", "在庫", "投資", "指数", "確報", "速報"],
@@ -53,7 +59,7 @@ const HEADERS = {
 };
 
 const DIGEST_SYSTEM_PROMPT = `
-あなたは公的機関（財務省・経済産業省）の公開Webページ抜粋（最大3段）から、後段の政策評価AIに渡す「整理済みダイジェストJSON」を作る軽量ETLエージェントです。
+あなたは公的機関（財務省・経済産業省）の公開WebページおよびPDF抜粋（最大3段）から、後段の政策評価AIに渡す「整理済みダイジェストJSON」を作る軽量ETLエージェントです。
 【厳守ルール】
 1. 入力の抜粋・見出し・リンクに書かれていない数値や事実を捏造しないこと。
 2. 4学派の評価・政治的意見・善悪判断は一切書かないこと（事実整理のみ）。
@@ -62,12 +68,11 @@ const DIGEST_SYSTEM_PROMPT = `
 5. known_gaps は「HTML入口/下層には載っていないが、リンク先のPDF/別表にあると思われる項目」と「本文から読み取れない未公表・未定項目」を区別して最大3〜4件に整理すること。
 `.trim();
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
 function stripHtml(html) {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
@@ -77,356 +82,272 @@ function stripHtml(html) {
     .trim();
 }
 
-function extractHeadings(html) {
-  const out = [];
-  const re = /<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/gi;
-  let m;
-  while ((m = re.exec(html)) !== null) {
-    const t = stripHtml(m[1]);
-    if (t && t.length >= 2 && t.length <= 100) out.push(t);
-  }
-  return [...new Set(out)].slice(0, 10);
-}
-
-function extractMatchedLinks(html, baseUrl, keywords) {
-  const out = [];
-  const seen = new Set();
-  const re = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
-  let m;
-  while ((m = re.exec(html)) !== null) {
-    const href = m[1].trim();
-    const label = stripHtml(m[2]);
-    if (
-      !label ||
-      label.length < 3 ||
-      href.startsWith("#") ||
-      href.startsWith("javascript:") ||
-      href.startsWith("mailto:")
-    ) {
-      continue;
-    }
-    if (!keywords.some((k) => label.includes(k))) continue;
+function extractLinks(html, baseUrl) {
+  const links = [];
+  const regex = /<a\s+[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let match;
+  while ((match = regex.exec(html)) !== null) {
     try {
-      const abs = new URL(href, baseUrl);
-      abs.hash = "";
-      const absStr = abs.toString();
-      if (seen.has(absStr)) continue;
-      seen.add(absStr);
-      out.push({ title: label.slice(0, 100), url: absStr });
+      const absUrl = new URL(match[1].trim(), baseUrl).href;
+      const text = stripHtml(match[2]).slice(0, 120);
+      links.push({ url: absUrl, text });
     } catch {
-      // skip invalid URL
+      // 無効URLは無視
     }
-    if (out.length >= 12) break;
   }
-  return out;
+  return links;
 }
 
-function isCrawlableHtmlUrl(candidateUrl, rootUrl, allowedPrefixes) {
+function isAllowedHtmlUrl(urlStr, source) {
   try {
-    const target = new URL(candidateUrl);
-    const root = new URL(rootUrl);
-    if (target.protocol !== "https:" && target.protocol !== "http:") return false;
-    if (target.hostname !== root.hostname) return false;
-    const lowerPath = target.pathname.toLowerCase();
-    if (/\.(pdf|xlsx?|xls|csv|zip|gz|png|jpe?g|gif|svg|docx?|pptx?|mp4|mp3)$/.test(lowerPath)) {
+    const u = new URL(urlStr);
+    const origin = new URL(source.url).origin;
+    if (u.origin !== origin) return false;
+    if (!source.allowedPrefixes.some((p) => u.pathname.startsWith(p))) return false;
+    if (/\.(pdf|xlsx|xls|csv|zip|doc|docx|ppt|pptx|jpg|png|gif)$/i.test(u.pathname)) {
       return false;
     }
-    const prefixes = Array.isArray(allowedPrefixes) ? allowedPrefixes : [];
-    return prefixes.some((prefix) => target.pathname.startsWith(prefix));
+    return true;
   } catch {
     return false;
   }
 }
 
-function extractFigures(text) {
-  const matches =
-    text.match(/(?:令和\d+年度?|20\d{2}年)[^。]{0,24}(?:\d[\d,.]*\s*(?:兆|億|万円|%|ポイント|件))/g) ||
-    [];
-  return [...new Set(matches.map((s) => s.trim()))].slice(0, 5);
+function isAllowedPdfUrl(urlStr, source) {
+  try {
+    const u = new URL(urlStr);
+    const origin = new URL(source.url).origin;
+    if (u.origin !== origin) return false;
+    if (!source.allowedPrefixes.some((p) => u.pathname.startsWith(p))) return false;
+    return u.pathname.toLowerCase().endsWith(".pdf");
+  } catch {
+    return false;
+  }
 }
 
 async function fetchHtmlPage(url) {
-  const res = await fetch(url, {
-    headers: HEADERS,
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
+  const res = await fetch(url, { headers: HEADERS });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const ct = res.headers.get("content-type") || "";
+  if (!ct.includes("text/html") && !ct.includes("application/xhtml")) {
+    throw new Error(`Not HTML (${ct})`);
   }
-  const contentType = res.headers.get("content-type") || "";
-  if (contentType && !contentType.includes("text/html") && !contentType.includes("application/xhtml")) {
-    throw new Error(`Non-HTML (${contentType})`);
-  }
-  return await res.text();
+  const html = await res.text();
+  return { html, text: stripHtml(html).slice(0, PER_PAGE_EXCERPT_CHARS) };
 }
 
-async function fetchSource(src) {
-  const now = new Date().toISOString();
-  const maxDepth = src.maxDepth ?? MAX_DEPTH;
-  const maxPages = src.maxPages ?? MAX_PAGES_PER_SOURCE;
+async function fetchPdfText(url, maxChars = PER_PAGE_EXCERPT_CHARS) {
+  const res = await fetch(url, { headers: HEADERS });
+  if (!res.ok) {
+    return { skipped: true, reason: `HTTP ${res.status}`, text: "" };
+  }
 
+  const contentType = res.headers.get("content-type") || "";
+  if (!contentType.includes("pdf") && !url.toLowerCase().endsWith(".pdf")) {
+    return { skipped: true, reason: "PDFではない", text: "" };
+  }
+
+  const contentLength = Number(res.headers.get("content-length") || 0);
+  if (contentLength > MAX_PDF_BYTES) {
+    return {
+      skipped: true,
+      reason: `サイズ超過 (${(contentLength / 1024 / 1024).toFixed(2)}MB > 5MB)`,
+      text: "",
+    };
+  }
+
+  const arrayBuffer = await res.arrayBuffer();
+  if (arrayBuffer.byteLength > MAX_PDF_BYTES) {
+    return {
+      skipped: true,
+      reason: `実サイズ超過 (${(arrayBuffer.byteLength / 1024 / 1024).toFixed(2)}MB > 5MB)`,
+      text: "",
+    };
+  }
+
+  try {
+    const data = await pdfParse(Buffer.from(arrayBuffer));
+    const text = (data.text || "").replace(/\s+/g, " ").trim();
+    const numPages = Math.max(data.numpages || 1, 1);
+
+    if (text.length < MIN_TEXT_CHARS || text.length / numPages < MIN_CHARS_PER_PAGE) {
+      return {
+        skipped: true,
+        reason: `画像PDFの可能性大（${text.length}文字 / ${numPages}ページ）`,
+        text: "",
+      };
+    }
+
+    return {
+      skipped: false,
+      reason: null,
+      pages: numPages,
+      text: text.slice(0, maxChars),
+    };
+  } catch (err) {
+    return { skipped: true, reason: `PDF解析エラー: ${err.message}`, text: "" };
+  }
+}
+
+async function crawlSource(source) {
   const visited = new Set();
-  const queue = [{ url: src.url, depth: 0, title: src.title }];
+  const queue = [{ url: source.url, depth: 0 }];
+  const excerpts = [];
+  const pdfCandidates = [];
+  const skippedPdfs = [];
+  let totalChars = 0;
 
-  const allHeadings = [];
-  const allLinks = [];
-  const seenLinkUrls = new Set();
-  const excerptChunks = [];
-  const crawledPages = [];
-  let rootError = "";
-
-  while (queue.length > 0 && crawledPages.length < maxPages) {
-    const current = queue.shift();
-    if (!current || visited.has(current.url)) continue;
-    visited.add(current.url);
+  while (queue.length > 0 && visited.size < (source.maxPages || MAX_PAGES_PER_SOURCE)) {
+    const { url, depth } = queue.shift();
+    if (visited.has(url)) continue;
+    visited.add(url);
 
     try {
-      const html = await fetchHtmlPage(current.url);
-      const text = stripHtml(html);
-      const headings = extractHeadings(html);
-      const links = extractMatchedLinks(html, current.url, src.keywords);
-
-      crawledPages.push({ url: current.url, depth: current.depth, title: current.title });
-      headings.forEach((h) => allHeadings.push(h));
-
-      for (const l of links) {
-        if (!seenLinkUrls.has(l.url)) {
-          seenLinkUrls.add(l.url);
-          allLinks.push(l);
-        }
+      const { html, text } = await fetchHtmlPage(url);
+      if (totalChars < MAX_EXCERPT_CHARS) {
+        const chunk = `[HTML depth=${depth}] ${url}\n${text}`;
+        excerpts.push(chunk);
+        totalChars += chunk.length;
       }
 
-      const chunk = `[depth=${current.depth} url=${current.url}]\n${text.slice(0, PER_PAGE_EXCERPT_CHARS)}`;
-      excerptChunks.push(chunk);
-
-      if (current.depth < maxDepth) {
-        const nextCandidates = links
-          .filter(
-            (l) =>
-              isCrawlableHtmlUrl(l.url, src.url, src.allowedPrefixes) && !visited.has(l.url)
-          )
-          .slice(0, 2);
-        for (const next of nextCandidates) {
-          if (queue.length + crawledPages.length >= maxPages * 2) break;
-          queue.push({ url: next.url, depth: current.depth + 1, title: next.title });
+      const links = extractLinks(html, url);
+      for (const link of links) {
+        const matched = source.keywords.some((kw) => link.text.includes(kw));
+        if (isAllowedPdfUrl(link.url, source) && matched) {
+          if (!pdfCandidates.some((p) => p.url === link.url)) {
+            pdfCandidates.push(link);
+          }
+        } else if (
+          depth < (source.maxDepth || MAX_DEPTH) &&
+          isAllowedHtmlUrl(link.url, source) &&
+          matched &&
+          !visited.has(link.url)
+        ) {
+          queue.push({ url: link.url, depth: depth + 1 });
         }
       }
     } catch (err) {
-      if (current.depth === 0) {
-        rootError = err.message;
-        break;
-      }
-      console.warn(`[crawl] skip ${current.url} (depth=${current.depth}): ${err.message}`);
+      console.warn(`HTML取得失敗: ${url} (${err.message})`);
     }
   }
 
-  if (crawledPages.length === 0) {
-    return {
-      ok: false,
-      fetched_at: now,
-      error: rootError || "Fetch failed",
-      headings: [],
-      links: [],
-      figures: [],
-      excerpt: "",
-      crawled_pages: [],
-    };
+  // 見つかったPDFを上限本数まで読み込む（画像PDFや5MB超は自動スキップ）
+  let pdfLoaded = 0;
+  for (const pdf of pdfCandidates) {
+    if (pdfLoaded >= MAX_PDFS_PER_SOURCE || totalChars >= MAX_EXCERPT_CHARS) break;
+    const res = await fetchPdfText(pdf.url, PER_PAGE_EXCERPT_CHARS);
+    if (res.skipped) {
+      console.log(`PDFスキップ: ${pdf.url} (${res.reason})`);
+      skippedPdfs.push(`${pdf.text || pdf.url}: ${res.reason}`);
+      continue;
+    }
+    const chunk = `[PDF ${res.pages}p] ${pdf.text} (${pdf.url})\n${res.text}`;
+    excerpts.push(chunk);
+    totalChars += chunk.length;
+    pdfLoaded += 1;
+    console.log(`PDF取得OK: ${pdf.url} (${res.pages}p / ${res.text.length}文字)`);
   }
 
-  const combinedExcerpt = excerptChunks.join("\n\n").slice(0, MAX_EXCERPT_CHARS);
   return {
-    ok: true,
-    fetched_at: now,
-    headings: [...new Set(allHeadings)].slice(0, 12),
-    links: allLinks.slice(0, 12),
-    figures: extractFigures(combinedExcerpt),
-    excerpt: combinedExcerpt,
-    crawled_pages: crawledPages,
+    excerpt: excerpts.join("\n\n").slice(0, MAX_EXCERPT_CHARS),
+    skippedPdfs,
   };
 }
 
-async function fetchWithRetry(url, options, maxRetries = 3) {
-  for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    const res = await fetch(url, options);
-    if (res.ok) return res;
-    const errText = await res.text();
-    const isRetryable = res.status === 503 || res.status === 429 || res.status >= 500;
-    if (isRetryable && attempt < maxRetries) {
-      const waitMs = attempt * 4000;
-      console.warn(
-        `[digest-llm] API error (${res.status}). Retrying in ${waitMs / 1000}s... (${attempt}/${maxRetries})`
-      );
-      await sleep(waitMs);
-      continue;
-    }
-    throw new Error(`Gemini API error (${res.status}): ${errText}`);
+async function summarizeWithGemini(source, excerpt, skippedPdfs) {
+  if (!API_KEY) {
+    return {
+      summary_note: "GEMINI_API_KEY 未設定のため要約をスキップしました。",
+      key_figures: [],
+      known_gaps: skippedPdfs.map((s) => `[PDFスキップ] ${s}`),
+    };
   }
-}
-
-async function summarizeWithLightModel(src, fetched) {
-  if (!API_KEY || !fetched.ok) return null;
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${DIGEST_MODEL}:generateContent?key=${API_KEY}`;
-  const linkLines = fetched.links
-    .slice(0, 10)
-    .map((l) => `- ${l.title}: ${l.url}`)
-    .join("\n");
-  const crawledLines = (fetched.crawled_pages || [])
-    .map((p) => `- [depth=${p.depth}] ${p.title}: ${p.url}`)
-    .join("\n");
-
   const userPrompt = `
-${DIGEST_SYSTEM_PROMPT}
+対象ソース: ${source.title} (${source.url})
+スキップされたPDF: ${skippedPdfs.length > 0 ? skippedPdfs.join(" / ") : "なし"}
 
-【出力JSONスキーマ】
-{
-  "summary_note": "200文字以内の要点まとめ",
-  "key_figures": ["明記された数値・基準期間1"],
-  "known_gaps": ["[別PDF/表あり] 項目名", "[未公表/未定] 項目名"]
-}
+以下の抜粋からJSONのみを出力してください。
+キーは summary_note (string), key_figures (string[]), known_gaps (string[]) の3つ。
 
-【入力データ】
-- 所管省庁: ${src.agency}
-- タイトル: ${src.title}
-- 出典URL: ${src.url}
-- 許可ディレクトリ: ${(src.allowedPrefixes || []).join(", ")}
-- 追跡したページ:
-${crawledLines || "なし"}
-- 主な見出し: ${fetched.headings.join(" / ") || "なし"}
-- 関連リンク:
-${linkLines || "なし"}
-- 本文抜粋（最大${MAX_EXCERPT_CHARS}文字）:
-${fetched.excerpt || "なし"}
+--- 抜粋 ---
+${excerpt}
 `.trim();
 
-  try {
-    const res = await fetchWithRetry(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-        },
-      }),
-    });
-    const data = await res.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) return null;
-    const parsed = JSON.parse(rawText);
-    return {
-      summary_note: typeof parsed.summary_note === "string" ? parsed.summary_note.trim() : "",
-      key_figures: Array.isArray(parsed.key_figures)
-        ? parsed.key_figures.filter(Boolean).slice(0, 5)
-        : [],
-      known_gaps: Array.isArray(parsed.known_gaps)
-        ? parsed.known_gaps.filter(Boolean).slice(0, 4)
-        : [],
-    };
-  } catch (err) {
-    console.warn(`[digest-llm] ${src.id} failed, fallback to rule-based: ${err.message}`);
-    return null;
-  }
-}
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: DIGEST_SYSTEM_PROMPT }] },
+      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+      generationConfig: {
+        temperature: 0.2,
+        responseMimeType: "application/json",
+      },
+    }),
+  });
 
-function loadExisting() {
-  if (!fs.existsSync(DIGEST_PATH)) return [];
-  try {
-    const raw = JSON.parse(fs.readFileSync(DIGEST_PATH, "utf8"));
-    return Array.isArray(raw) ? raw : [];
-  } catch {
-    return [];
+  if (!res.ok) {
+    throw new Error(`Gemini API HTTP ${res.status}: ${await res.text()}`);
   }
-}
-
-function isManualEntry(item) {
-  return Boolean(item?.manual) || String(item?.bill_id || "").includes("manual");
+  const data = await res.json();
+  const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+  return JSON.parse(raw);
 }
 
 async function main() {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const existing = loadExisting();
-  const today = new Date().toISOString().slice(0, 10);
-  const period = today.slice(0, 7);
+  const now = new Date();
+  const period = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const submittedAt = now.toISOString().slice(0, 10);
 
-  const preserved = existing.filter((item) => isManualEntry(item));
-  const legacySeed = existing.filter(
-    (item) =>
-      !isManualEntry(item) &&
-      String(item?.bill_id || "").endsWith("-digest-001")
-  );
-  const prevAutoMap = new Map(
-    existing
-      .filter((item) => !isManualEntry(item) && item?.bill_id)
-      .map((item) => [item.bill_id, item])
-  );
-
-  if (!API_KEY) {
-    console.warn("[digest-llm] GEMINI_API_KEY not set. Running rule-based extraction only.");
+  let existing = [];
+  if (fs.existsSync(DIGEST_PATH)) {
+    try {
+      existing = JSON.parse(fs.readFileSync(DIGEST_PATH, "utf-8"));
+      if (!Array.isArray(existing)) existing = [];
+    } catch {
+      existing = [];
+    }
   }
 
-  const autoEntries = [];
-  for (const src of SOURCES) {
-    const billId = `2026-${src.id}`;
-    const prev = prevAutoMap.get(billId);
-    const maxDepth = src.maxDepth ?? MAX_DEPTH;
-    const maxPages = src.maxPages ?? MAX_PAGES_PER_SOURCE;
-    console.log(
-      `[digest] Fetching ${src.id} (prefixes=${(src.allowedPrefixes || []).join(",")}, depth<=${maxDepth}, maxPages=${maxPages}, maxChars=${MAX_EXCERPT_CHARS}): ${src.url}`
-    );
-    const fetched = await fetchSource(src);
-    const llmDigest = await summarizeWithLightModel(src, fetched);
+  // 手動枠（manual: true または bill_id に manual を含むもの）はそのまま残す
+  const manualEntries = existing.filter(
+    (item) => item?.manual === true || String(item?.bill_id || "").includes("manual")
+  );
 
-    const fallbackSummary = fetched.ok
-      ? [
-          `自動抽出（${today} / ${fetched.crawled_pages.length}ページ）`,
-          fetched.headings.length ? `見出し: ${fetched.headings.slice(0, 4).join(" / ")}` : "",
-        ]
-          .filter(Boolean)
-          .join(" | ")
-      : `自動取得失敗（${fetched.error}）。前回データがあれば保持。`;
+  const results = [];
+  for (const source of SOURCES) {
+    console.log(`収集開始: ${source.id} (${source.url})`);
+    const { excerpt, skippedPdfs } = await crawlSource(source);
+    let summary = { summary_note: "", key_figures: [], known_gaps: [] };
+    try {
+      summary = await summarizeWithGemini(source, excerpt, skippedPdfs);
+    } catch (err) {
+      console.error(`要約失敗 (${source.id}): ${err.message}`);
+      summary.summary_note = `要約処理エラー: ${err.message}`;
+      summary.known_gaps = skippedPdfs.map((s) => `[PDFスキップ] ${s}`);
+    }
 
-    autoEntries.push({
-      bill_id: billId,
-      bill_title: src.title,
-      source_agency: src.agency,
-      source_url: src.url,
+    results.push({
+      bill_id: `${now.getFullYear()}-${source.id}`,
+      bill_title: source.title,
+      source_agency: source.agency,
+      source_url: source.url,
       reference_period: period,
-      submitted_at: prev?.submitted_at || today,
-      status: fetched.ok ? (llmDigest ? "要約済" : "自動抽出済") : "取得失敗",
+      submitted_at: submittedAt,
+      status: "審議中",
       manual: false,
-      summary_note:
-        llmDigest?.summary_note ||
-        (fetched.ok ? fallbackSummary : prev?.summary_note || fallbackSummary),
-      key_figures: llmDigest?.key_figures?.length
-        ? llmDigest.key_figures
-        : fetched.figures.length
-          ? fetched.figures
-          : prev?.key_figures || [],
-      known_gaps: llmDigest?.known_gaps?.length
-        ? llmDigest.known_gaps
-        : prev?.known_gaps || [
-            "[別PDF/表あり] HTML入口/下層外の確定数値・別表",
-            "[未公表/未定] 財源・前提条件の注記",
-          ],
-      digest_meta: {
-        fetched_at: fetched.fetched_at,
-        ok: fetched.ok,
-        summarized_by: llmDigest ? DIGEST_MODEL : "rule-based",
-        headings: fetched.headings,
-        links: fetched.links,
-        crawled_pages: fetched.crawled_pages || [],
-        excerpt_length: fetched.excerpt.length,
-      },
+      summary_note: summary.summary_note || "",
+      key_figures: Array.isArray(summary.key_figures) ? summary.key_figures : [],
+      known_gaps: Array.isArray(summary.known_gaps) ? summary.known_gaps : [],
     });
   }
 
-  const merged = [...preserved, ...legacySeed, ...autoEntries];
-  fs.writeFileSync(DIGEST_PATH, JSON.stringify(merged, null, 2) + "\n", "utf8");
-  console.log(
-    `Updated ${DIGEST_PATH}: preserved=${preserved.length}, legacySeed=${legacySeed.length}, auto=${autoEntries.length}`
-  );
+  const output = [...results, ...manualEntries];
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(DIGEST_PATH, JSON.stringify(output, null, 2) + "\n", "utf-8");
+  console.log(`完了: ${DIGEST_PATH} (${output.length}件)`);
 }
 
 main().catch((err) => {
