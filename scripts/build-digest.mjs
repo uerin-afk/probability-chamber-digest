@@ -6,32 +6,38 @@ const DIGEST_MODEL = process.env.DIGEST_MODEL || "gemini-3.8-flash";
 const DATA_DIR = path.resolve("data");
 const DIGEST_PATH = path.join(DATA_DIR, "digest.json");
 
+// 下層ページ追跡の上限（1〜2段・1ソースあたり最大4ページ・合計抜粋30000字）
+const MAX_DEPTH = 2;
+const MAX_PAGES_PER_SOURCE = 4;
+const MAX_EXCERPT_CHARS = 30000;
+const PER_PAGE_EXCERPT_CHARS = 10000;
+
 const SOURCES = [
   {
     id: "mof-budget-index",
     agency: "MOF",
-    title: "予算・決算（公開インデックス自動抽出）",
+    title: "予算・決算（公開インデックス＋下層追跡）",
     url: "https://www.mof.go.jp/policy/budget/index.html",
     keywords: ["予算", "決算", "概算要求", "補正", "税制", "国債", "財政"],
   },
   {
     id: "mof-top",
     agency: "MOF",
-    title: "財務省トップ（新着・制度要点）",
+    title: "財務省トップ（新着・下層追跡）",
     url: "https://www.mof.go.jp/",
     keywords: ["税制", "予算", "国債", "財政", "財投", "関税", "統計"],
   },
   {
     id: "meti-statistics-index",
     agency: "METI",
-    title: "経済産業省 統計インデックス（自動抽出）",
+    title: "経済産業省 統計インデックス（下層追跡）",
     url: "https://www.meti.go.jp/statistics/index.html",
     keywords: ["鉱工業", "生産", "稼働率", "在庫", "投資", "指数", "確報"],
   },
   {
     id: "meti-top",
     agency: "METI",
-    title: "経産省トップ（産業・エネルギー要点）",
+    title: "経産省トップ（産業・エネルギー下層追跡）",
     url: "https://www.meti.go.jp/",
     keywords: ["産業", "投資", "エネルギー", "半導体", "中小企業", "貿易"],
   },
@@ -45,13 +51,13 @@ const HEADERS = {
 };
 
 const DIGEST_SYSTEM_PROMPT = `
-あなたは公的機関（財務省・経済産業省）の公開Webページ抜粋から、後段の政策評価AIに渡す「整理済みダイジェストJSON」を作る軽量ETLエージェントです。
+あなたは公的機関（財務省・経済産業省）の公開Webページ抜粋（入口＋下層1〜2段）から、後段の政策評価AIに渡す「整理済みダイジェストJSON」を作る軽量ETLエージェントです。
 【厳守ルール】
 1. 入力の抜粋・見出し・リンクに書かれていない数値や事実を捏造しないこと。
 2. 4学派の評価・政治的意見・善悪判断は一切書かないこと（事実整理のみ）。
-3. summary_note は200文字以内で「このページで何の資料が公開されているか」を簡潔にまとめること。
+3. summary_note は200文字以内で「この資料群で何が公開されているか」を簡潔にまとめること。
 4. key_figures は抜粋内に明記された重要な数値・基準年月・対象範囲のみを最大5件抽出すること（無ければ空配列 []）。
-5. known_gaps は「HTML入口には載っていないが、リンク先のPDF/別表にあると思われる項目」と「本文から読み取れない未公表・未定項目」を区別して最大3〜4件に整理すること。
+5. known_gaps は「HTML入口/下層には載っていないが、リンク先のPDF/別表にあると思われる項目」と「本文から読み取れない未公表・未定項目」を区別して最大3〜4件に整理すること。
 `.trim();
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -88,21 +94,45 @@ function extractMatchedLinks(html, baseUrl, keywords) {
   while ((m = re.exec(html)) !== null) {
     const href = m[1].trim();
     const label = stripHtml(m[2]);
-    if (!label || label.length < 4 || href.startsWith("#") || href.startsWith("javascript:")) {
+    if (
+      !label ||
+      label.length < 4 ||
+      href.startsWith("#") ||
+      href.startsWith("javascript:") ||
+      href.startsWith("mailto:")
+    ) {
       continue;
     }
     if (!keywords.some((k) => label.includes(k))) continue;
     try {
-      const abs = new URL(href, baseUrl).toString();
-      if (seen.has(abs)) continue;
-      seen.add(abs);
-      out.push({ title: label.slice(0, 100), url: abs });
+      const abs = new URL(href, baseUrl);
+      abs.hash = "";
+      const absStr = abs.toString();
+      if (seen.has(absStr)) continue;
+      seen.add(absStr);
+      out.push({ title: label.slice(0, 100), url: absStr });
     } catch {
       // skip invalid URL
     }
-    if (out.length >= 10) break;
+    if (out.length >= 12) break;
   }
   return out;
+}
+
+function isCrawlableHtmlUrl(candidateUrl, rootUrl) {
+  try {
+    const target = new URL(candidateUrl);
+    const root = new URL(rootUrl);
+    if (target.protocol !== "https:" && target.protocol !== "http:") return false;
+    if (target.hostname !== root.hostname) return false;
+    const lowerPath = target.pathname.toLowerCase();
+    if (/\.(pdf|xlsx?|xls|csv|zip|gz|png|jpe?g|gif|svg|docx?|pptx?|mp4|mp3)$/.test(lowerPath)) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function extractFigures(text) {
@@ -112,45 +142,99 @@ function extractFigures(text) {
   return [...new Set(matches.map((s) => s.trim()))].slice(0, 5);
 }
 
+async function fetchHtmlPage(url) {
+  const res = await fetch(url, {
+    headers: HEADERS,
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const contentType = res.headers.get("content-type") || "";
+  if (contentType && !contentType.includes("text/html") && !contentType.includes("application/xhtml")) {
+    throw new Error(`Non-HTML (${contentType})`);
+  }
+  return await res.text();
+}
+
 async function fetchSource(src) {
   const now = new Date().toISOString();
-  try {
-    const res = await fetch(src.url, {
-      headers: HEADERS,
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!res.ok) {
-      return {
-        ok: false,
-        fetched_at: now,
-        error: `HTTP ${res.status}`,
-        headings: [],
-        links: [],
-        figures: [],
-        excerpt: "",
-      };
+  const visited = new Set();
+  const queue = [{ url: src.url, depth: 0, title: src.title }];
+
+  const allHeadings = [];
+  const allLinks = [];
+  const seenLinkUrls = new Set();
+  const excerptChunks = [];
+  const crawledPages = [];
+  let rootError = "";
+
+  while (queue.length > 0 && crawledPages.length < MAX_PAGES_PER_SOURCE) {
+    const current = queue.shift();
+    if (!current || visited.has(current.url)) continue;
+    visited.add(current.url);
+
+    try {
+      const html = await fetchHtmlPage(current.url);
+      const text = stripHtml(html);
+      const headings = extractHeadings(html);
+      const links = extractMatchedLinks(html, current.url, src.keywords);
+
+      crawledPages.push({ url: current.url, depth: current.depth, title: current.title });
+      headings.forEach((h) => allHeadings.push(h));
+
+      for (const l of links) {
+        if (!seenLinkUrls.has(l.url)) {
+          seenLinkUrls.add(l.url);
+          allLinks.push(l);
+        }
+      }
+
+      const chunk = `[depth=${current.depth} url=${current.url}]\n${text.slice(0, PER_PAGE_EXCERPT_CHARS)}`;
+      excerptChunks.push(chunk);
+
+      // 1〜2段まで同一ドメインのHTML下層ページを追跡
+      if (current.depth < MAX_DEPTH) {
+        const nextCandidates = links
+          .filter((l) => isCrawlableHtmlUrl(l.url, src.url) && !visited.has(l.url))
+          .slice(0, 2);
+        for (const next of nextCandidates) {
+          if (queue.length + crawledPages.length >= MAX_PAGES_PER_SOURCE * 2) break;
+          queue.push({ url: next.url, depth: current.depth + 1, title: next.title });
+        }
+      }
+    } catch (err) {
+      if (current.depth === 0) {
+        rootError = err.message;
+        break;
+      }
+      console.warn(`[crawl] skip ${current.url} (depth=${current.depth}): ${err.message}`);
     }
-    const html = await res.text();
-    const text = stripHtml(html);
-    return {
-      ok: true,
-      fetched_at: now,
-      headings: extractHeadings(html),
-      links: extractMatchedLinks(html, src.url, src.keywords),
-      figures: extractFigures(text),
-      excerpt: text.slice(0, 30000),
-    };
-  } catch (err) {
+  }
+
+  if (crawledPages.length === 0) {
     return {
       ok: false,
       fetched_at: now,
-      error: err.message,
+      error: rootError || "Fetch failed",
       headings: [],
       links: [],
       figures: [],
       excerpt: "",
+      crawled_pages: [],
     };
   }
+
+  const combinedExcerpt = excerptChunks.join("\n\n").slice(0, MAX_EXCERPT_CHARS);
+  return {
+    ok: true,
+    fetched_at: now,
+    headings: [...new Set(allHeadings)].slice(0, 12),
+    links: allLinks.slice(0, 12),
+    figures: extractFigures(combinedExcerpt),
+    excerpt: combinedExcerpt,
+    crawled_pages: crawledPages,
+  };
 }
 
 async function fetchWithRetry(url, options, maxRetries = 3) {
@@ -176,8 +260,11 @@ async function summarizeWithLightModel(src, fetched) {
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${DIGEST_MODEL}:generateContent?key=${API_KEY}`;
   const linkLines = fetched.links
-    .slice(0, 8)
+    .slice(0, 10)
     .map((l) => `- ${l.title}: ${l.url}`)
+    .join("\n");
+  const crawledLines = (fetched.crawled_pages || [])
+    .map((p) => `- [depth=${p.depth}] ${p.title}: ${p.url}`)
     .join("\n");
 
   const userPrompt = `
@@ -194,10 +281,12 @@ ${DIGEST_SYSTEM_PROMPT}
 - 所管省庁: ${src.agency}
 - タイトル: ${src.title}
 - 出典URL: ${src.url}
+- 追跡したページ:
+${crawledLines || "なし"}
 - 主な見出し: ${fetched.headings.join(" / ") || "なし"}
 - 関連リンク:
 ${linkLines || "なし"}
-- 本文抜粋（最大30000文字）:
+- 本文抜粋（最大${MAX_EXCERPT_CHARS}文字）:
 ${fetched.excerpt || "なし"}
 `.trim();
 
@@ -273,13 +362,13 @@ async function main() {
   for (const src of SOURCES) {
     const billId = `2026-${src.id}`;
     const prev = prevAutoMap.get(billId);
-    console.log(`[digest] Fetching ${src.id} (${src.url})`);
+    console.log(`[digest] Fetching ${src.id} (depth<=${MAX_DEPTH}, maxPages=${MAX_PAGES_PER_SOURCE}): ${src.url}`);
     const fetched = await fetchSource(src);
     const llmDigest = await summarizeWithLightModel(src, fetched);
 
     const fallbackSummary = fetched.ok
       ? [
-          `自動抽出（${today}）`,
+          `自動抽出（${today} / ${fetched.crawled_pages.length}ページ）`,
           fetched.headings.length ? `見出し: ${fetched.headings.slice(0, 4).join(" / ")}` : "",
         ]
           .filter(Boolean)
@@ -296,26 +385,26 @@ async function main() {
       status: fetched.ok ? (llmDigest ? "要約済" : "自動抽出済") : "取得失敗",
       manual: false,
       summary_note:
-        llmDigest?.summary_note || (fetched.ok ? fallbackSummary : prev?.summary_note || fallbackSummary),
-      key_figures:
-        llmDigest?.key_figures?.length
-          ? llmDigest.key_figures
-          : fetched.figures.length
-            ? fetched.figures
-            : prev?.key_figures || [],
-      known_gaps:
-        llmDigest?.known_gaps?.length
-          ? llmDigest.known_gaps
-          : prev?.known_gaps || [
-              "[別PDF/表あり] HTML入口外の確定数値・別表",
-              "[未公表/未定] 財源・前提条件の注記",
-            ],
+        llmDigest?.summary_note ||
+        (fetched.ok ? fallbackSummary : prev?.summary_note || fallbackSummary),
+      key_figures: llmDigest?.key_figures?.length
+        ? llmDigest.key_figures
+        : fetched.figures.length
+          ? fetched.figures
+          : prev?.key_figures || [],
+      known_gaps: llmDigest?.known_gaps?.length
+        ? llmDigest.known_gaps
+        : prev?.known_gaps || [
+            "[別PDF/表あり] HTML入口/下層外の確定数値・別表",
+            "[未公表/未定] 財源・前提条件の注記",
+          ],
       digest_meta: {
         fetched_at: fetched.fetched_at,
         ok: fetched.ok,
         summarized_by: llmDigest ? DIGEST_MODEL : "rule-based",
         headings: fetched.headings,
         links: fetched.links,
+        crawled_pages: fetched.crawled_pages || [],
         excerpt_length: fetched.excerpt.length,
       },
     });
