@@ -23,9 +23,14 @@ const SOURCES = [
     id: "mof-budget-index",
     agency: "MOF",
     title: "財務省 令和8年度予算のポイント（PDF直指定）",
-    url: "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/01.pdf",
-    allowedPrefixes: ["/policy/budget/"],
-    keywords: ["予算", "概算要求", "補正", "財投", "財政", "ポイント"],
+    // 同じエントリに合体して集めたいURLを並べられる（1本でもOK）
+    urls: [
+      "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/01.pdf",
+      "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/24.pdf",
+      // 例: 税制改正の要綱や国債管理政策など、足したいURLがあればここに追記
+    ],
+    allowedPrefixes: ["/policy/budget/", "/tax_policy/", "/jgbs/"],
+    keywords: ["予算", "概算要求", "補正", "財投", "財政", "ポイント", "税制"],
     maxDepth: 3,
     maxPages: 6,
   },
@@ -33,8 +38,11 @@ const SOURCES = [
     id: "mof-jgbs",
     agency: "MOF",
     title: "財務省 我が国の財務状況（PDF直指定）",
-    url: "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/04.pdf",
-    allowedPrefixes: ["/jgbs/"],
+    urls: [
+      "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/04.pdf",
+      "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/24.pdf",
+    ],
+    allowedPrefixes: ["/jgbs/", "/policy/budget/"],
     keywords: ["国債", "発行", "入札", "利回り", "償還", "債務"],
     maxDepth: 3,
     maxPages: 6,
@@ -43,7 +51,9 @@ const SOURCES = [
     id: "meti-statistics-index",
     agency: "METI",
     title: "経産省 統計（下層追跡＋PDF）",
-    url: "https://www.meti.go.jp/statistics/index.html",
+    urls: [
+      "https://www.meti.go.jp/statistics/index.html",
+    ],
     allowedPrefixes: ["/statistics/"],
     keywords: ["鉱工業", "生産", "稼働率", "在庫", "投資", "指数", "確報", "速報"],
     maxDepth: 3,
@@ -98,10 +108,10 @@ function extractLinks(html, baseUrl) {
   return links;
 }
 
-function isAllowedHtmlUrl(urlStr, source) {
+function isAllowedHtmlUrl(urlStr, source, seedUrl) {
   try {
     const u = new URL(urlStr);
-    const origin = new URL(source.url).origin;
+    const origin = new URL(seedUrl).origin;
     if (u.origin !== origin) return false;
     if (!source.allowedPrefixes.some((p) => u.pathname.startsWith(p))) return false;
     if (/\.(pdf|xlsx|xls|csv|zip|doc|docx|ppt|pptx|jpg|png|gif)$/i.test(u.pathname)) {
@@ -113,10 +123,10 @@ function isAllowedHtmlUrl(urlStr, source) {
   }
 }
 
-function isAllowedPdfUrl(urlStr, source) {
+function isAllowedPdfUrl(urlStr, source, seedUrl) {
   try {
     const u = new URL(urlStr);
-    const origin = new URL(source.url).origin;
+    const origin = new URL(seedUrl).origin;
     if (u.origin !== origin) return false;
     if (!source.allowedPrefixes.some((p) => u.pathname.startsWith(p))) return false;
     return u.pathname.toLowerCase().endsWith(".pdf");
@@ -189,26 +199,26 @@ async function fetchPdfText(url, maxChars = PER_PAGE_EXCERPT_CHARS) {
   }
 }
 
-async function crawlSource(source) {
+async function crawlSingleUrl(seedUrl, source) {
   // URLが直接 .pdf の場合は、HTML巡回をスキップしてそのPDFだけ直接読む
-  if (source.url.toLowerCase().endsWith(".pdf")) {
-    const res = await fetchPdfText(source.url, PER_PAGE_EXCERPT_CHARS);
+  if (seedUrl.toLowerCase().endsWith(".pdf")) {
+    const res = await fetchPdfText(seedUrl, PER_PAGE_EXCERPT_CHARS);
     if (res.skipped) {
-      console.log(`PDFスキップ: ${source.url} (${res.reason})`);
+      console.log(`PDFスキップ: ${seedUrl} (${res.reason})`);
       return {
         excerpt: "",
-        skippedPdfs: [`${source.title}: ${res.reason}`],
+        skippedPdfs: [`${source.title} (${seedUrl}): ${res.reason}`],
       };
     }
-    console.log(`PDF直指定 取得OK: ${source.url} (${res.pages}p / ${res.text.length}文字)`);
+    console.log(`PDF直指定 取得OK: ${seedUrl} (${res.pages}p / ${res.text.length}文字)`);
     return {
-      excerpt: `[PDF ${res.pages}p] ${source.title} (${source.url})\n${res.text}`,
+      excerpt: `[PDF ${res.pages}p] ${source.title} (${seedUrl})\n${res.text}`,
       skippedPdfs: [],
     };
   }
 
   const visited = new Set();
-  const queue = [{ url: source.url, depth: 0 }];
+  const queue = [{ url: seedUrl, depth: 0 }];
   const excerpts = [];
   const pdfCandidates = [];
   const skippedPdfs = [];
@@ -230,13 +240,13 @@ async function crawlSource(source) {
       const links = extractLinks(html, url);
       for (const link of links) {
         const matched = source.keywords.some((kw) => link.text.includes(kw));
-        if (isAllowedPdfUrl(link.url, source) && matched) {
+        if (isAllowedPdfUrl(link.url, source, seedUrl) && matched) {
           if (!pdfCandidates.some((p) => p.url === link.url)) {
             pdfCandidates.push(link);
           }
         } else if (
           depth < (source.maxDepth || MAX_DEPTH) &&
-          isAllowedHtmlUrl(link.url, source) &&
+          isAllowedHtmlUrl(link.url, source, seedUrl) &&
           matched &&
           !visited.has(link.url)
         ) {
@@ -271,7 +281,32 @@ async function crawlSource(source) {
   };
 }
 
-async function summarizeWithGemini(source, excerpt, skippedPdfs) {
+async function crawlSource(source) {
+  // urls 配列と従来の単一 url の両方に対応
+  const targetUrls = Array.isArray(source.urls) && source.urls.length > 0
+    ? source.urls
+    : source.url
+      ? [source.url]
+      : [];
+
+  const allExcerpts = [];
+  const allSkippedPdfs = [];
+
+  for (const targetUrl of targetUrls) {
+    const { excerpt, skippedPdfs } = await crawlSingleUrl(targetUrl, source);
+    if (excerpt) allExcerpts.push(excerpt);
+    if (skippedPdfs.length > 0) allSkippedPdfs.push(...skippedPdfs);
+  }
+
+  return {
+    excerpt: allExcerpts.join("\n\n").slice(0, MAX_EXCERPT_CHARS),
+    skippedPdfs: allSkippedPdfs,
+    primaryUrl: targetUrls[0] || "",
+    sourceUrls: targetUrls,
+  };
+}
+
+async function summarizeWithGemini(source, primaryUrl, excerpt, skippedPdfs) {
   if (!API_KEY) {
     return {
       summary_note: "GEMINI_API_KEY 未設定のため要約をスキップしました。",
@@ -282,7 +317,7 @@ async function summarizeWithGemini(source, excerpt, skippedPdfs) {
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${DIGEST_MODEL}:generateContent?key=${API_KEY}`;
   const userPrompt = `
-対象ソース: ${source.title} (${source.url})
+対象ソース: ${source.title} (${primaryUrl})
 スキップされたPDF: ${skippedPdfs.length > 0 ? skippedPdfs.join(" / ") : "なし"}
 
 以下の抜粋からJSONのみを出力してください。
@@ -335,11 +370,12 @@ async function main() {
 
   const results = [];
   for (const source of SOURCES) {
-    console.log(`収集開始: ${source.id} (${source.url})`);
-    const { excerpt, skippedPdfs } = await crawlSource(source);
+    const label = Array.isArray(source.urls) ? `${source.urls.length}件のURL` : source.url;
+    console.log(`収集開始: ${source.id} (${label})`);
+    const { excerpt, skippedPdfs, primaryUrl } = await crawlSource(source);
     let summary = { summary_note: "", key_figures: [], known_gaps: [] };
     try {
-      summary = await summarizeWithGemini(source, excerpt, skippedPdfs);
+      summary = await summarizeWithGemini(source, primaryUrl, excerpt, skippedPdfs);
     } catch (err) {
       console.error(`要約失敗 (${source.id}): ${err.message}`);
       summary.summary_note = `要約処理エラー: ${err.message}`;
@@ -350,7 +386,7 @@ async function main() {
       bill_id: `${now.getFullYear()}-${source.id}`,
       bill_title: source.title,
       source_agency: source.agency,
-      source_url: source.url,
+      source_url: primaryUrl,
       reference_period: period,
       submitted_at: submittedAt,
       status: "審議中",
