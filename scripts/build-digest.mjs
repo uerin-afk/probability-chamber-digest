@@ -22,11 +22,11 @@ const SOURCES = [
   {
     id: "mof-budget-index",
     agency: "MOF",
-    title: "財務省 令和8年度予算のポイント＋我が国の財務状況2026年度分（PDF直指定）",
+    title: "財務省 令和9年度予算のポイント＋我が国の財務状況2027年度分（PDF直指定）",
     // 同じエントリに合体して集めたいURLを並べられる（1本でもOK）
     urls: [
-      "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/01.pdf",
-      "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/04.pdf",
+      "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2027/seifuan2027/01.pdf",
+      "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2027/seifuan2027/04.pdf",
       // 例: 税制改正の要綱や国債管理政策など、足したいURLがあればここに追記
     ],
     allowedPrefixes: ["/policy/budget/", "/tax_policy/", "/jgbs/"],
@@ -37,10 +37,10 @@ const SOURCES = [
   {
     id: "mof-wkfw",
     agency: "MOF",
-    title: "財務省 社会保障費関係2026年度分（PDF直指定）",
+    title: "財務省 社会保障費関係2027年度分（PDF直指定）",
     urls: [
-      "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/13.pdf",
-      "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/14.pdf",
+      "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2027/seifuan2027/13.pdf",
+      "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2027/seifuan2027/14.pdf",
     ],
     allowedPrefixes: ["/jgbs/", "/policy/budget/"],
     keywords: ["社会保障","年金","医療","介護","子ども","子育て","福祉","保険","給付","負担","薬価","自然増"],
@@ -50,10 +50,10 @@ const SOURCES = [
   {
     id: "mof-meti",
     agency: "MOF",
-    title: "財務省 経産省＋環境省＋警察＋法務省＋司法 （PDF直指定）",
+    title: "財務省 経産省＋環境省＋警察＋法務省＋司法 2027年度（PDF直指定）",
     urls: [
-      "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/07.pdf",
-      "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2026/seifuan2026/08.pdf",
+      "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2027/seifuan2027/07.pdf",
+      "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2027/seifuan2027/08.pdf",
     ],
     allowedPrefixes: ["/policy/budget/", "/statistics/"],
     keywords: ["GX","AI","半導体","エネルギー対策","中小企業","重要鉱物","サプライチェーン","NEXI","科学技術","復興","環境","脱炭素","原子力","裁判所","警察","サイバー","法務","出入国","特別会計"],
@@ -70,7 +70,7 @@ const HEADERS = {
 };
 
 const DIGEST_SYSTEM_PROMPT = `
-あなたは公的機関（財務省・経済産業省）の公開WebページおよびPDF抜粋（最大3段）から、後段の政策評価AIに渡す「整理済みダイジェストJSON」を作る軽量ETLエージェントです。
+あなたは公的機関（財務省）の公開WebページおよびPDF抜粋（最大3段）から、後段の政策評価AIに渡す「整理済みダイジェストJSON」を作る軽量ETLエージェントです。
 【厳守ルール】
 1. 入力の抜粋・見出し・リンクに書かれていない数値や事実を捏造しないこと。
 2. 4学派の評価・政治的意見・善悪判断は一切書かないこと（事実整理のみ）。
