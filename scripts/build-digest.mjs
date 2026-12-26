@@ -30,7 +30,7 @@ const SOURCES = [
       // 例: 税制改正の要綱や国債管理政策など、足したいURLがあればここに追記
     ],
     allowedPrefixes: ["/policy/budget/", "/tax_policy/", "/jgbs/"],
-    keywords: ["予算", "概算要求", "補正", "財投", "財政", "ポイント", "税制","国債", "発行", "入札", "利回り", "償還", "債務"],
+    keywords: ["予算","概算要求","補正","財投","財政","ポイント","税制","国債","発行","入札","利回り","償還","債務"],
     maxDepth: 3,
     maxPages: 6,
   },
@@ -154,12 +154,10 @@ async function fetchPdfText(url, maxChars = PER_PAGE_EXCERPT_CHARS) {
   if (!res.ok) {
     return { skipped: true, reason: `HTTP ${res.status}`, text: "" };
   }
-
   const contentType = res.headers.get("content-type") || "";
   if (!contentType.includes("pdf") && !url.toLowerCase().endsWith(".pdf")) {
     return { skipped: true, reason: "PDFではない", text: "" };
   }
-
   const contentLength = Number(res.headers.get("content-length") || 0);
   if (contentLength > MAX_PDF_BYTES) {
     return {
@@ -168,7 +166,6 @@ async function fetchPdfText(url, maxChars = PER_PAGE_EXCERPT_CHARS) {
       text: "",
     };
   }
-
   const arrayBuffer = await res.arrayBuffer();
   if (arrayBuffer.byteLength > MAX_PDF_BYTES) {
     return {
@@ -177,12 +174,10 @@ async function fetchPdfText(url, maxChars = PER_PAGE_EXCERPT_CHARS) {
       text: "",
     };
   }
-
   try {
     const data = await pdfParse(Buffer.from(arrayBuffer));
     const text = (data.text || "").replace(/\s+/g, " ").trim();
     const numPages = Math.max(data.numpages || 1, 1);
-
     if (text.length < MIN_TEXT_CHARS || text.length / numPages < MIN_CHARS_PER_PAGE) {
       return {
         skipped: true,
@@ -190,7 +185,6 @@ async function fetchPdfText(url, maxChars = PER_PAGE_EXCERPT_CHARS) {
         text: "",
       };
     }
-
     return {
       skipped: false,
       reason: null,
@@ -231,7 +225,6 @@ async function crawlSingleUrl(seedUrl, source) {
     const { url, depth } = queue.shift();
     if (visited.has(url)) continue;
     visited.add(url);
-
     try {
       const { html, text } = await fetchHtmlPage(url);
       if (totalChars < MAX_EXCERPT_CHARS) {
@@ -239,7 +232,6 @@ async function crawlSingleUrl(seedUrl, source) {
         excerpts.push(chunk);
         totalChars += chunk.length;
       }
-
       const links = extractLinks(html, url);
       for (const link of links) {
         const matched = source.keywords.some((kw) => link.text.includes(kw));
@@ -286,12 +278,12 @@ async function crawlSingleUrl(seedUrl, source) {
 
 async function crawlSource(source) {
   // urls 配列と従来の単一 url の両方に対応
-  const targetUrls = Array.isArray(source.urls) && source.urls.length > 0
-    ? source.urls
-    : source.url
+  const targetUrls =
+    Array.isArray(source.urls) && source.urls.length > 0
+      ? source.urls
+      : source.url
       ? [source.url]
       : [];
-
   const allExcerpts = [];
   const allSkippedPdfs = [];
 
@@ -314,6 +306,8 @@ async function summarizeWithGemini(source, primaryUrl, excerpt, skippedPdfs) {
     return {
       summary_note: "GEMINI_API_KEY 未設定のため要約をスキップしました。",
       key_figures: [],
+      policy_items: [],
+      funding_and_conditions: [],
       known_gaps: skippedPdfs.map((s) => `[PDFスキップ] ${s}`),
     };
   }
@@ -324,7 +318,7 @@ async function summarizeWithGemini(source, primaryUrl, excerpt, skippedPdfs) {
 スキップされたPDF: ${skippedPdfs.length > 0 ? skippedPdfs.join(" / ") : "なし"}
 
 以下の抜粋からJSONのみを出力してください。
-キーは summary_note (string), key_figures (string[]), known_gaps (string[]) の3つ。
+キーは summary_note (string), key_figures (string[]), policy_items (string[]), funding_and_conditions (string[]), known_gaps (string[]) の5つ。
 
 --- 抜粋 ---
 ${excerpt}
@@ -376,7 +370,14 @@ async function main() {
     const label = Array.isArray(source.urls) ? `${source.urls.length}件のURL` : source.url;
     console.log(`収集開始: ${source.id} (${label})`);
     const { excerpt, skippedPdfs, primaryUrl } = await crawlSource(source);
-    let summary = { summary_note: "", key_figures: [], known_gaps: [] };
+
+    let summary = {
+      summary_note: "",
+      key_figures: [],
+      policy_items: [],
+      funding_and_conditions: [],
+      known_gaps: [],
+    };
     try {
       summary = await summarizeWithGemini(source, primaryUrl, excerpt, skippedPdfs);
     } catch (err) {
@@ -396,6 +397,10 @@ async function main() {
       manual: false,
       summary_note: summary.summary_note || "",
       key_figures: Array.isArray(summary.key_figures) ? summary.key_figures : [],
+      policy_items: Array.isArray(summary.policy_items) ? summary.policy_items : [],
+      funding_and_conditions: Array.isArray(summary.funding_and_conditions)
+        ? summary.funding_and_conditions
+        : [],
       known_gaps: Array.isArray(summary.known_gaps) ? summary.known_gaps : [],
     });
   }
