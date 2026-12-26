@@ -1,6 +1,6 @@
 [
   {
-    "bill_id": "2026-mof-budget-index",
+    "bill_id": "2027-mof-budget-index",
     "bill_title": "財務省 令和9年度予算のポイント＋我が国の財務状況2027年度分（PDF直指定）",
     "source_agency": "MOF",
     "source_url": "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2027/seifuan2027/01.pdf",
@@ -23,7 +23,7 @@
     ]
   },
   {
-    "bill_id": "2026-mof-wkfw",
+    "bill_id": "2027-mof-wkfw",
     "bill_title": "財務省 社会保障費関係2027年度分（PDF直指定）",
     "source_agency": "MOF",
     "source_url": "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2027/seifuan2027/13.pdf",
@@ -46,7 +46,7 @@
     ]
   },
   {
-    "bill_id": "2026-mof-meti",
+    "bill_id": "2027-mof-meti",
     "bill_title": "財務省 経産省＋環境省＋警察＋法務省＋司法 2027年度（PDF直指定）",
     "source_agency": "MOF",
     "source_url": "https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2027/seifuan2027/07.pdf",
