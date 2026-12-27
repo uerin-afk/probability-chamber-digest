@@ -7,7 +7,7 @@ const MIN_TEXT_CHARS = 100; // これ未満なら画像PDFとみなしてスキ�
 const MIN_CHARS_PER_PAGE = 30; // 1ページあたりの文字数が少なすぎる場合もスキップ
 
 const API_KEY = process.env.GEMINI_API_KEY || "";
-const DIGEST_MODEL = process.env.DIGEST_MODEL || "gemini-3.8-flash";
+const DIGEST_MODEL = process.env.DIGEST_MODEL || "gemini-3.5-flash-lite";
 const DATA_DIR = path.resolve("data");
 const DIGEST_PATH = path.join(DATA_DIR, "digest.json");
 
